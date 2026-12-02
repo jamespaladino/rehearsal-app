@@ -241,7 +241,7 @@ const CUE_WORDS=[2,3,4,5,6,8];
 const DEFAULT_CUE_WORDS=2;
 function pref(key,fallback){try{return localStorage.getItem(key)??fallback}catch(e){return fallback}}
 function setPref(key,value){try{localStorage.setItem(key,String(value))}catch(e){}}
-function lineDetection(){const v=pref('rehearsal-line-detection','vad');return LINE_DETECTION.some(o=>o.value===v)?v:'vad'}
+function lineDetection(){const v=pref('rehearsal-line-detection','vosk');return LINE_DETECTION.some(o=>o.value===v)?v:'vosk'}
 function cueWords(){const n=Number(pref('rehearsal-cue-words',DEFAULT_CUE_WORDS));return CUE_WORDS.includes(n)?n:DEFAULT_CUE_WORDS}
 // Lines with fewer words than the cue length use voice activity by default.
 function shortLinesUseVad(){return pref('rehearsal-short-lines-vad','true')==='true'}
@@ -288,6 +288,7 @@ function renderPlayDetection(){
     const choice=item(dropdownRadioItem({label:o.label,checked:o.value===detection,onSelect:pick(()=>{
       setPref('rehearsal-line-detection',o.value);
       preloadEngine(o.value);
+      $('prompter').dataset.detection=o.value;
       if(playing)status('Line detection changes next time you press Start');
     },key)}),key);
     return withDetails(choice,o.label,o.description);
@@ -1800,16 +1801,6 @@ function render(){
     add.onclick=e=>{e.stopPropagation();openInsert(add)};
     dots.onclick=e=>{e.stopPropagation();showBlockMenu(menu,div,dots,()=>{
       if(t.who==='beat')menu.append(dropdownSubmenu('timer',secondsLabel(beatSeconds(t)),durationOptions()),dropdownSeparator());
-      // Per-line VAD override: with a speech engine chosen, this line still advances on speak-then-pause.
-      if(t.who==='me'){
-        const vad=dropdownSwitchItem('audio-lines','Always use VAD',!!t.vad,()=>{
-          rememberScriptEdit();
-          if(t.vad)delete t.vad;else t.vad=true;
-          vad.setAttribute('aria-checked',String(!!t.vad));vad.querySelector('.switch').toggleAttribute('data-checked',!!t.vad);
-          queueSave(true);
-        });
-        menu.append(vad,dropdownSeparator());
-      }
       menu.append(dropdownSubmenu('repeat','Turn into',turnIntoOptions(t,onTypeChange)),dropdownSeparator());
       const up=menuItem('Move up',()=>move(-1),undefined,'arrow-up');up.disabled=i===0;
       const down=menuItem('Move down',()=>move(1),undefined,'arrow-down');down.disabled=i===script.turns.length-1;
@@ -2126,17 +2117,33 @@ function renderPrompter(){
   const missing=script.turns.slice(sceneRange.start,sceneRange.end).filter(t=>t.who==='them'&&!t.audio).length;
   $('playAlert').classList.toggle('hidden',!missing);
   $('playAlertTitle').textContent=missing===1?"1 reader line in this scene hasn't been recorded":missing+" reader lines in this scene haven't been recorded";
-  const list=$('prompter');list.replaceChildren();
+  const list=$('prompter');list.replaceChildren();list.dataset.detection=lineDetection();
   script.turns.slice(sceneRange.start,sceneRange.end).forEach((t,k)=>{
     if(t.who!=='me'&&t.who!=='them')return;
     const line=el('li');line.className='prompter-line';line.dataset.who=t.who;line.dataset.index=sceneRange.start+k;
     const who=t.who==='me'?script.meCharacter:t.who==='them'?(t.character||'Reader'):'';
     const name=el('div',who&&who+cueSuffix(t));name.className='prompter-character';
-    if(t.who==='me'&&t.vad){const flag=el('span');flag.className='prompter-flag prompter-flag-vad';flag.dataset.tooltip='Always uses VAD';flag.setAttribute('aria-label','Always uses VAD');flag.append(icon('audio-lines'));name.append(flag)}
+    if(t.who==='me')name.append(vadToggle(t));
     if(t.who==='them'&&!t.audio){const flag=el('span');flag.className='prompter-flag';flag.dataset.tooltip='Not recorded';flag.setAttribute('aria-label','Not recorded');flag.append(icon('circle-exclamation-point'));name.append(flag);line.dataset.unrecorded=''}
     const text=el('div',t.text||'');text.className='prompter-text';
     line.append(name,text);list.append(line);
   });
+}
+// Per-line VAD override (your lines, shown when a speech engine is chosen): the line advances
+// after you speak and pause instead of waiting for its cue. Saved on the line (t.vad).
+function vadToggle(t){
+  const b=el('button');b.type='button';b.className='prompter-vad';
+  const sync=()=>{b.setAttribute('aria-pressed',String(!!t.vad));setTip(b,t.vad?'This line uses VAD — click to use speech detection':'Use VAD for this line')};
+  b.setAttribute('aria-label','Use VAD for this line');
+  b.append(icon('audio-lines'),el('span','VAD'));
+  b.onclick=e=>{
+    e.stopPropagation();
+    rememberScriptEdit();
+    if(t.vad)delete t.vad;else t.vad=true;
+    sync();queueSave(true);
+    if(playing&&script.turns[idx]===t)status('Takes effect next time this line comes up');
+  };
+  sync();return b;
 }
 // instant: jump to the cued line (opening the pane, switching scenes) instead of scrolling smoothly.
 function display(instant=false){

@@ -1,7 +1,7 @@
 // Bridge between Rehearsal's play mode (a classic script) and the lab's speech engines.
 // The app loads it on demand with import('./speech-lab/js/rehearsal-engine.js') when a speech
-// engine is chosen in the play pane's settings, so the app itself stays build-free and doesn't
-// load anything when Voice activity (the default) is used.
+// engine is chosen for line detection (Vosk by default), so the app itself stays build-free and
+// loads nothing extra when VAD is chosen.
 //
 // Uses the same adapters, preprocessing and cue matching as the lab, so play mode behaves like
 // "Test full script": the line ends as soon as its last N words (the cue) are heard.

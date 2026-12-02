@@ -200,6 +200,10 @@
 }
 
 .prompter-character {
+  /* Name and its flags/VAD pill sit on one line, centred on the name. */
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
   margin-bottom: 6px;
   font-size: 12px;
   font-weight: 500;
@@ -242,8 +246,46 @@
   vertical-align: -1px;
 }
 
-.prompter-flag-vad {
+/* Per-line VAD override on your lines; hidden when VAD is already the line detection. */
+.prompter-vad {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
   color: var(--muted-foreground);
+  font: inherit;
+  font-size: 10px;
+  line-height: 14px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  opacity: 0.6;
+}
+
+.prompter-vad:hover,
+.prompter-vad:focus-visible {
+  opacity: 1;
+}
+
+.prompter-vad[aria-pressed="true"] {
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+  opacity: 1;
+}
+
+.prompter-vad svg {
+  width: 11px;
+  height: 11px;
+}
+
+.prompter[data-detection="vad"] .prompter-vad {
+  display: none;
 }
 
 .prompter-flag svg {
