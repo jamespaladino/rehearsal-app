@@ -246,7 +246,7 @@
   vertical-align: -1px;
 }
 
-/* Per-line VAD override on your lines; hidden when VAD is already the line detection. */
+/* Per-line VAD override on your lines; hidden when VAD is already the voice detection. */
 .prompter-vad {
   display: inline-flex;
   align-items: center;
@@ -371,7 +371,7 @@
   margin-left: auto;
 }
 
-/* Line detection menu: sits just left of the settings button, so it takes the auto margin. */
+/* Voice detection menu: sits just left of the settings button, so it takes the auto margin. */
 .play-detection {
   position: relative;
   margin-left: auto;

@@ -144,6 +144,11 @@
               </div>
             </div>
           </div>
+        </section>
+        <section class="settings-section" aria-labelledby="audioSettingsTitle">
+          <div class="settings-section-header">
+            <h2 id="audioSettingsTitle" class="settings-section-title">Audio</h2>
+          </div>
           <div class="card">
             <div class="card-content settings-rows">
               <div class="settings-row">
@@ -153,6 +158,34 @@
                 </div>
                 <button id="connectMic" class="btn btn-outline btn-lg" type="button" aria-label="Connect microphone"><i data-lucide="mic" data-icon="inline-start"></i>Connect</button>
                 <button id="releaseMic" class="btn btn-outline btn-lg hidden" type="button" aria-label="Release microphone"><i data-lucide="mic-off" data-icon="inline-start"></i>Release</button>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-content settings-rows">
+              <div class="settings-row">
+                <div class="settings-row-text"><span id="autoTrimLabel" class="settings-row-label">Auto-trim recordings</span><span class="muted">Skips silence at the start and end of reader recordings during rehearsal. The original takes are kept.</span></div>
+                <button id="autoTrimSwitch" class="switch" type="button" role="switch" aria-checked="true" aria-labelledby="autoTrimLabel" data-checked><span class="switch-thumb"></span></button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="settings-section" aria-labelledby="voiceDetectionSettingsTitle">
+          <div class="settings-section-header">
+            <h2 id="voiceDetectionSettingsTitle" class="settings-section-title">Voice detection</h2>
+          </div>
+          <div class="card">
+            <div class="card-content settings-rows">
+              <div class="settings-row">
+                <div class="settings-row-text"><span id="detectionLabel" class="settings-row-label">Default voice detection</span><span class="muted">How play mode knows you've finished a line. Only the engine chosen here is downloaded. Changing it from the play bar updates it here too.</span></div>
+                <div class="settings-select">
+                  <button id="detectionToggle" class="btn btn-outline btn-lg" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="detectionMenu" aria-labelledby="detectionLabel detectionValue"><span id="detectionValue">Vosk</span><i data-lucide="chevron-down" data-icon="inline-end"></i></button>
+                  <div id="detectionMenu" class="dropdown-menu settings-select-menu hidden" role="menu" aria-labelledby="detectionLabel"></div>
+                </div>
+              </div>
+              <div id="shortVadRow" class="settings-row">
+                <div class="settings-row-text"><span id="shortVadLabel" class="settings-row-label">VAD override</span><span class="muted">With Vosk or Sherpa-ONNX, lines shorter than the cue advance after you speak and pause.</span></div>
+                <button id="shortVadSwitch" class="switch" type="button" role="switch" aria-checked="true" aria-labelledby="shortVadLabel" data-checked><span class="switch-thumb"></span></button>
               </div>
             </div>
           </div>
@@ -266,7 +299,7 @@
             <button id="stop" class="btn btn-destructive btn-icon-lg hidden" type="button" aria-label="Stop"><i data-lucide="square"></i></button>
             <p class="play-meta"><span id="progress"></span><span id="status" role="status">Ready</span></p>
             <div class="play-detection">
-              <button id="playDetectionToggle" class="btn btn-ghost btn-lg" type="button" aria-label="Line detection" aria-haspopup="true" aria-expanded="false" aria-controls="playDetectionMenu" data-tooltip="Line detection"><i data-lucide="audio-lines" data-icon="inline-start"></i><span id="playDetectionLabel" class="play-detection-label">VAD</span></button>
+              <button id="playDetectionToggle" class="btn btn-ghost btn-lg" type="button" aria-label="Voice detection" aria-haspopup="true" aria-expanded="false" aria-controls="playDetectionMenu" data-tooltip="Voice detection"><i data-lucide="audio-lines" data-icon="inline-start"></i><span id="playDetectionLabel" class="play-detection-label">VAD</span></button>
               <div id="playDetectionMenu" class="dropdown-menu play-detection-menu hidden" role="menu"></div>
             </div>
             <div class="play-settings">

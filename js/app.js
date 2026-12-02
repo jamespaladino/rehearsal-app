@@ -228,7 +228,7 @@ const READER_SPACING=[
   {value:0.5,label:'Pause ½ second'},{value:1,label:'Pause 1 second'},{value:2,label:'Pause 2 seconds'},
 ];
 function readerSpacing(){const v=Number(script?.readerSpacing);return Number.isFinite(v)?Math.max(-5,Math.min(10,v)):0}
-// Line detection (saved for this device, not per script): how play mode decides you've finished
+// Voice detection (saved for this device, not per script): how play mode decides you've finished
 // your line. Voice activity waits for a pause; the speech engines (from speech-lab/, see
 // speech-lab/js/rehearsal-engine.js) move on as soon as they hear the line's last N words (the cue).
 const LINE_DETECTION=[
@@ -246,62 +246,49 @@ function cueWords(){const n=Number(pref('rehearsal-cue-words',DEFAULT_CUE_WORDS)
 // Lines with fewer words than the cue length use voice activity by default.
 function shortLinesUseVad(){return pref('rehearsal-short-lines-vad','true')==='true'}
 function menuLabel(text){const label=el('div',text);label.className='dropdown-menu-label';return label}
-// Menu row with a switch at its end (shadcn Switch inside a menuitemcheckbox).
-function dropdownSwitchItem(iconName,label,checked,onToggle){
-  const item=el('button');item.type='button';item.className='dropdown-menu-item';
-  item.setAttribute('role','menuitemcheckbox');item.setAttribute('aria-checked',String(checked));
-  const sw=el('span');sw.className='switch';sw.toggleAttribute('data-checked',checked);
-  const thumb=el('span');thumb.className='switch-thumb';sw.append(thumb);
-  item.append(icon(iconName),el('span',label),sw);
-  item.onclick=e=>{e.stopPropagation();onToggle()};
-  return item;
+// Wraps a menu item in a row with a helper popover beside it (title + description), shown on
+// mouse hover or keyboard focus. shown: an object shared by one menu's rows, so only one is open.
+function withMenuDetails(choice,id,title,description,shown){
+  const row=el('div');row.className='dropdown-menu-sub';
+  const details=el('div');details.className='popover dropdown-menu-sub-content play-detection-details hidden';
+  details.id=id;
+  details.setAttribute('role','tooltip');
+  details.append(el('strong',title),el('span',description));
+  choice.setAttribute('aria-describedby',details.id);
+  const showDetails=()=>{
+    shown.details?.classList.add('hidden');
+    details.classList.remove('hidden');
+    placeMenuAside(details);
+    shown.details=details;
+  };
+  row.onpointerenter=e=>{if(e.pointerType==='mouse'||e.pointerType==='pen')showDetails()};
+  row.onpointerleave=()=>details.classList.add('hidden');
+  choice.onfocus=()=>{if(choice.matches(':focus-visible'))showDetails()};
+  choice.onblur=()=>details.classList.add('hidden');
+  row.append(choice,details);
+  return row;
 }
-// Line detection menu (play bar, left of settings): mode, cue length, VAD override, and reader spacing.
+// Voice detection menu (play bar, left of settings): mode, cue length and reader spacing.
 // The button shows the current mode.
 function renderPlayDetection(){
   const pick=(apply,key)=>()=>{apply();renderPlayDetection();$('playDetectionMenu').querySelector(`[data-key="${key}"]`)?.focus({preventScroll:true})};
   const detection=lineDetection();
   const item=(b,key)=>{b.dataset.key=key;return b};
-  let activeDetails;
-  const withDetails=(choice,title,description)=>{
-    const row=el('div');row.className='dropdown-menu-sub';
-    const details=el('div');details.className='popover dropdown-menu-sub-content play-detection-details hidden';
-    details.id=choice.dataset.key+'-help';
-    details.setAttribute('role','tooltip');
-    details.append(el('strong',title),el('span',description));
-    choice.setAttribute('aria-describedby',details.id);
-    const showDetails=()=>{
-      activeDetails?.classList.add('hidden');
-      details.classList.remove('hidden');
-      placeMenuAside(details);
-      activeDetails=details;
-    };
-    row.onpointerenter=e=>{if(e.pointerType==='mouse'||e.pointerType==='pen')showDetails()};
-    row.onpointerleave=()=>details.classList.add('hidden');
-    choice.onfocus=()=>{if(choice.matches(':focus-visible'))showDetails()};
-    choice.onblur=()=>details.classList.add('hidden');
-    row.append(choice,details);
-    return row;
-  };
+  const shown={};
   const choices=LINE_DETECTION.map(o=>{
     const key='detect-'+o.value;
     const choice=item(dropdownRadioItem({label:o.label,checked:o.value===detection,onSelect:pick(()=>{
-      setPref('rehearsal-line-detection',o.value);
-      preloadEngine(o.value);
-      $('prompter').dataset.detection=o.value;
-      if(playing)status('Line detection changes next time you press Start');
+      setLineDetection(o.value);
+      if(playing)status('Voice detection changes next time you press Start');
     },key)}),key);
-    return withDetails(choice,o.label,o.description);
+    return withMenuDetails(choice,choice.dataset.key+'-help',o.label,o.description,shown);
   });
-  const items=[menuLabel('Line detection'),...choices,dropdownSeparator()];
-  let override;
+  const items=[menuLabel('Voice detection'),...choices,dropdownSeparator()];
   if(detection!=='vad'){
     const words=cueWords();
     const cue=dropdownSubmenu('message-square-quote','Cue',CUE_WORDS.map(n=>({label:`${n} words`,checked:n===words,onSelect:pick(()=>setPref('rehearsal-cue-words',n),'cue')})),
       {value:`${words} words`,note:'Your line ends when the last words of it are heard.'});
     cue.querySelector('.dropdown-menu-sub-trigger').dataset.key='cue';
-    const short=item(dropdownSwitchItem('audio-lines','VAD override',shortLinesUseVad(),pick(()=>setPref('rehearsal-short-lines-vad',!shortLinesUseVad()),'short')),'short');
-    override=withDetails(short,'VAD override',`When enabled, lines with fewer than ${words} words advance after you speak and pause.`);
     items.push(cue);
   }
   const current=readerSpacing();
@@ -313,20 +300,23 @@ function renderPlayDetection(){
   })),{value:READER_SPACING.find(o=>o.value===current)?.label,
     note:'Sets the pause or overlap between consecutive reader lines.'});
   spacing.querySelector('.dropdown-menu-sub-trigger').dataset.key='reader-spacing';
-  const trim=item(dropdownSwitchItem('scissors','Auto-trim recordings',autoTrimRecordings(),pick(()=>{
-    script.autoTrimRecordings=!autoTrimRecordings();
-    queueSave(true);
-  },'auto-trim')),'auto-trim');
-  items.push(spacing,withDetails(trim,'Auto-trim recordings','Skips silence at the start and end of reader recordings during rehearsal. The original takes are kept.'));
-  if(override)items.push(override);
+  // Leaves the teleprompter for Settings, scrolled to the Voice detection section.
+  const manage=item(dropdownItem('Voice detection settings',async()=>{
+    setPlayDetection(false);
+    await openSettings();
+    $('voiceDetectionSettingsTitle').scrollIntoView({block:'start'});
+  },undefined,'settings'),'voice-detection-settings');
+  items.push(spacing,dropdownSeparator(),manage);
   $('playDetectionMenu').replaceChildren(...items);
   updateDetectionButton();
 }
 function updateDetectionButton(){
   const name=LINE_DETECTION.find(o=>o.value===lineDetection()).label;
+  $('detectionValue').textContent=name;
+  $('shortVadRow').classList.toggle('hidden',lineDetection()==='vad'); // only applies to speech engines
   $('playDetectionLabel').textContent=name;
-  $('playDetectionToggle').setAttribute('aria-label',`Line detection: ${name}`);
-  $('playDetectionToggle').dataset.tooltip=`Line detection: ${name}`;
+  $('playDetectionToggle').setAttribute('aria-label',`Voice detection: ${name}`);
+  $('playDetectionToggle').dataset.tooltip=`Voice detection: ${name}`;
 }
 function setPlayDetection(open){
   if(open){setPlaySettings(false);renderPlayDetection()}
@@ -341,7 +331,38 @@ const dialogueSizeKey='rehearsal-dialogue-size';
 let dialogueSize=DIALOGUE_SIZES.find(o=>o.value===pref(dialogueSizeKey,'medium'))||DIALOGUE_SIZES[1];
 $('prompter').dataset.dialogueSize=dialogueSize.value;
 
-function autoTrimRecordings(){return script?.autoTrimRecordings??true}
+// Auto-trim (Settings → Audio, saved for this device): skip leading/trailing silence in reader takes.
+function autoTrimRecordings(){return pref('rehearsal-auto-trim','true')==='true'}
+// Settings switches (Audio, Voice detection), each bound to a true/false preference for this device.
+function bindSettingSwitch(id,key,read){
+  const sw=$(id),sync=()=>{const on=read();sw.setAttribute('aria-checked',String(on));sw.toggleAttribute('data-checked',on)};
+  sw.onclick=()=>{setPref(key,!read());sync()};
+  sync();
+}
+bindSettingSwitch('autoTrimSwitch','rehearsal-auto-trim',autoTrimRecordings);
+bindSettingSwitch('shortVadSwitch','rehearsal-short-lines-vad',shortLinesUseVad);
+// Settings → Voice detection: the default (the same preference as the play bar's menu).
+function setLineDetection(value){
+  setPref('rehearsal-line-detection',value);
+  preloadEngine(value);
+  $('prompter').dataset.detection=value;
+  updateDetectionButton();
+}
+function setDetectionMenu(open){
+  const current=lineDetection();
+  const shown={};
+  if(open)$('detectionMenu').replaceChildren(...LINE_DETECTION.map(o=>withMenuDetails(dropdownRadioItem({label:o.label,checked:o.value===current,onSelect:()=>{
+    setLineDetection(o.value);setDetectionMenu(false);$('detectionToggle').focus();
+  }}),'settings-detect-'+o.value+'-help',o.label,o.description,shown)));
+  $('detectionMenu').classList.toggle('hidden',!open);
+  $('detectionToggle').setAttribute('aria-expanded',String(open));
+  if(open)$('detectionMenu').querySelector('[aria-checked="true"]')?.focus({preventScroll:true});
+}
+$('detectionToggle').onclick=e=>{e.stopPropagation();setDetectionMenu($('detectionMenu').classList.contains('hidden'))};
+$('detectionMenu').onclick=e=>e.stopPropagation();
+document.addEventListener('click',()=>setDetectionMenu(false));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('detectionMenu').classList.contains('hidden')){setDetectionMenu(false);$('detectionToggle').focus()}});
+updateDetectionButton(); // show the saved choice in Settings and the play bar
 function renderPlaySettings(){
   const size=dropdownSubmenu('type','Font size',DIALOGUE_SIZES.map(o=>({
     label:o.label,checked:o===dialogueSize,onSelect:()=>{
@@ -1992,7 +2013,7 @@ async function recordLine(i,button){
   }catch(e){alert('Microphone unavailable: '+e.message)}
 }
 function status(s){$('status').textContent=s}
-// Speech-engine line detection for the current play session (null = voice activity).
+// Speech-engine voice detection for the current play session (null = voice activity).
 let playStart=null,engineSession=null,engineModule=null,engineListen=null;
 const PAUSE_MARKERS=/\(\s*(?:then|beat)\s*\)/gi;
 const spokenText=text=>(text||'').replace(PAUSE_MARKERS,' ');

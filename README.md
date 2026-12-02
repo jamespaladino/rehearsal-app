@@ -12,13 +12,16 @@ The microphone only works on `file://` or `http://localhost`. If you host the ap
 
 **GitHub Pages:** `.github/workflows/pages.yml` deploys `main` on every push. The speech runtimes and models aren't in git, so the workflow downloads and verifies them with `speech-lab/setup.py` before publishing. In the repository's Settings > Pages, set Source to "GitHub Actions".
 
-## Line detection in play mode
+## Voice detection in play mode
 
-The **line detection** menu in the play bar (next to the settings button; it shows the current mode, and is icon-only on phones) chooses how the app decides you've finished a line. These choices are saved for this device, not per script. The settings button keeps Reader spacing.
+Voice detection decides when you've finished a line. Set the default in **Settings → Voice detection**, or change it from the **voice detection** menu in the play bar (next to the settings button; it shows the current mode, and is icon-only on phones). Both change the same setting, which is saved for this device, not per script. Only the chosen engine is downloaded, and it starts loading when you open the teleprompter.
 
-- **Voice activity (pause)** is the default and needs no setup. Your line ends after a short pause; `(then)` or `(beat)` inside a line marks a pause with more to come.
-- **Vosk** or **Sherpa-ONNX speech recognition** listens to the words instead and moves on as soon as it hears the last words of your line (the **cue**). **Cue** sets how many words that is (default 5). These engines need the one-time `python3 speech-lab/setup.py` and the app served by `python3 speech-lab/serve.py`. If an engine can't load, play mode says so and uses voice activity.
-- **Shorter lines: use voice activity** is an experiment, off by default. Lines with fewer words than the cue finish on a pause instead of speech recognition.
+- **Vosk** (the default) or **Sherpa-ONNX** listens to the words and moves on as soon as it hears the last words of your line (the **cue**). **Cue**, in the play bar menu, sets how many words that is (default 2). These engines need the one-time `python3 speech-lab/setup.py` and the app served over HTTP (for example `python3 speech-lab/serve.py`). If an engine can't load, play mode says so and uses VAD.
+- **VAD** (voice activity detection) needs no setup. Your line ends after a short pause; `(then)` or `(beat)` inside a line marks a pause with more to come.
+- **VAD override** (Settings → Voice detection, on by default): with a speech engine, lines shorter than the cue finish on a pause instead.
+- **Per-line VAD:** the **VAD** pill next to your character name on the teleprompter makes that line always finish on a pause.
+
+**Auto-trim recordings** (Settings → Audio, on by default) skips silence at the start and end of reader recordings during rehearsal.
 
 The engines are loaded on demand from `speech-lab/js/rehearsal-engine.js`, the same code the Tests lab benchmarks.
 

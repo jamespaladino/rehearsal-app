@@ -240,6 +240,12 @@
   gap: 16px;
 }
 
+/* A divider between rows in the same card, centred in the gap. */
+.settings-row + .settings-row {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
 .settings-row-text {
   display: grid;
   gap: 2px;
@@ -282,6 +288,8 @@
   top: calc(100% + 4px);
   right: 0;
   z-index: 5;
+  /* Short lists: let an option's helper popover extend past the menu instead of being clipped. */
+  overflow: visible;
 }
 
 .settings-section-header .muted,
@@ -491,4 +499,15 @@
   .tests-view {
     margin-bottom: -30px;
   }
+}
+
+/* A standalone switch (Settings rows) is a button: drop the button chrome, keep a focus ring. */
+button.switch {
+  padding: 0;
+  cursor: pointer;
+}
+
+button.switch:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
