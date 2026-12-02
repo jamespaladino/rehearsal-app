@@ -511,3 +511,58 @@ button.switch:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
+
+/* ---- Sign-in (js/sync.js) ------------------------------------------------ */
+
+/* Until sign-in is settled, the app stays hidden (auth-pending, no flash of local scripts);
+   while signed out, only the sign-in page shows (auth-required). */
+body:is(.auth-pending, .auth-required) > :not(#authView, script, dialog, template) {
+  display: none !important;
+}
+
+.auth-view {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  box-sizing: border-box;
+  padding: 16px;
+  place-items: center;
+}
+
+.auth-card {
+  width: min(400px, 100%);
+}
+
+.auth-step .btn {
+  width: 100%;
+}
+
+.auth-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.auth-step .auth-label-row .btn,
+.auth-step .auth-switch .btn {
+  width: auto;
+  height: auto;
+  padding: 0;
+}
+
+.auth-switch {
+  margin: 0;
+  text-align: center;
+}
+
+.auth-notice {
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+
+.auth-error {
+  margin: 12px 0 0;
+  color: var(--destructive);
+  font-size: 14px;
+}

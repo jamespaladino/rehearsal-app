@@ -151,8 +151,30 @@ $('installApp').onclick=async()=>{
   updateInstallStatus();
 };
 updateInstallStatus();
-const req=indexedDB.open('rehearsal-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('scripts',{keyPath:'id'});req.onsuccess=async()=>{db=req.result;try{const scripts=await getAll();const lastId=localStorage.getItem("rehearsal-last-opened");if(lastId==='tests'){await openTests();return}if(lastId==='settings'){await openSettings();return}const target=scripts.find(s=>s.id===lastId)||scripts[0];if(target)await openScript(target);else await library()}catch(e){console.error("Could not restore last script",e);await library()}};req.onerror=()=>alert('Local storage unavailable. Try a modern browser.');
-const store=(mode='readonly')=>db.transaction('scripts',mode).objectStore('scripts');const getAll=()=>new Promise((ok,no)=>{let r=store().getAll();r.onsuccess=()=>ok(r.result);r.onerror=no});const put=s=>new Promise((ok,no)=>{let r=store('readwrite').put(s);r.onsuccess=ok;r.onerror=no});const del=id=>new Promise((ok,no)=>{let r=store('readwrite').delete(id);r.onsuccess=ok;r.onerror=no});
+// js/sync.js calls startApp() once the user is signed in (or right away when sync isn't set up),
+// so the last script is only restored after the account's latest copies have come down.
+let startApp;const appReady=new Promise(resolve=>{startApp=resolve});
+const req=indexedDB.open('rehearsal-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('scripts',{keyPath:'id'});req.onsuccess=async()=>{db=req.result;await appReady;try{const scripts=await getAll();const lastId=localStorage.getItem("rehearsal-last-opened");if(lastId==='tests'){await openTests();return}if(lastId==='settings'){await openSettings();return}const target=scripts.find(s=>s.id===lastId)||scripts[0];if(target)await openScript(target);else await library()}catch(e){console.error("Could not restore last script",e);await library()}};req.onerror=()=>alert('Local storage unavailable. Try a modern browser.');
+const store=(mode='readonly')=>db.transaction('scripts',mode).objectStore('scripts');const getAll=()=>new Promise((ok,no)=>{let r=store().getAll();r.onsuccess=()=>ok(r.result);r.onerror=no});
+// Saving stamps updatedAt only when the content changed (not when a script is just opened, which
+// updates lastUsed), so sync (js/sync.js) only sends real edits and the newest edit wins.
+// _synced (the updatedAt last sent or received) is kept from the stored copy, never the snapshot.
+const SYNC_IGNORED_KEYS=new Set(['lastUsed','newDraft','updatedAt','_sig','_synced']);
+function contentSignature(s){
+  return JSON.stringify(s,(key,value)=>SYNC_IGNORED_KEYS.has(key)?undefined:value instanceof Blob?`blob:${value.size}:${value.type}`:value);
+}
+const put=s=>new Promise((ok,no)=>{
+  const st=store('readwrite');const prev=st.get(s.id);
+  prev.onsuccess=()=>{
+    const old=prev.result,sig=contentSignature(s);
+    s.updatedAt=old&&old._sig===sig&&old.updatedAt?old.updatedAt:Date.now();
+    s._sig=sig;
+    if(old?._synced!=null)s._synced=old._synced;else delete s._synced;
+    const r=st.put(s);r.onsuccess=()=>{ok();window.RehearsalSync?.changed()};r.onerror=no;
+  };
+  prev.onerror=no;
+});
+const del=id=>new Promise((ok,no)=>{let r=store('readwrite').delete(id);r.onsuccess=()=>{ok();window.RehearsalSync?.deleted(id)};r.onerror=no});
 function el(tag,text){let x=document.createElement(tag);if(text!==undefined)x.textContent=text;return x}
 // shadcn DropdownMenuItem. variant: undefined (default) or 'destructive'; iconName: optional Lucide icon.
 function dropdownItem(label,onSelect,variant,iconName){
@@ -597,7 +619,7 @@ function openModal(type,s){
     character:{title:'Rename character',message:'Every line by '+s.name+' will use the new name.',label:'Character name',value:s.name,confirm:'Save'},
     delete:{title:'Delete script?',message:`Delete “${s.title||'Untitled'}” and all its recordings? This cannot be undone.`,confirm:'Delete'},
     discardImport:{title:'Cancel import?',message:'This script hasn’t been imported yet. Your changes will be lost.',confirm:'Discard import',cancel:'Keep editing'},
-    clearStorage:{title:'Clear storage?',message:`Delete ${s.count===1?'your 1 script':`all ${s.count} scripts`} and every recording on this device? Your settings are kept. This cannot be undone.`,confirm:'Clear storage'},
+    clearStorage:{title:'Clear storage?',message:`Delete ${s.count===1?'your 1 script':`all ${s.count} scripts`} and every recording on this device? Your settings are kept.${window.RehearsalSync?.signedIn?' Your account keeps its copies, and they download again.':' This cannot be undone.'}`,confirm:'Clear storage'},
   }[type];
   const hasField=!['delete','discardImport','clearStorage'].includes(type);
   $('modalTitle').textContent=text.title;$('modalMessage').textContent=text.message;
@@ -1162,6 +1184,7 @@ async function clearStorage(){
     await new Promise((ok,no)=>{const r=store('readwrite').clear();r.onsuccess=ok;r.onerror=()=>no(r.error)});
     try{const last=localStorage.getItem('rehearsal-last-opened');if(last&&last!=='settings'&&last!=='tests')localStorage.removeItem('rehearsal-last-opened')}catch(e){}
     closeModal();await library();updateStorageStatus();
+    window.RehearsalSync?.restore(); // signed in: bring the account's copies back down
   }catch(err){$('modalMessage').textContent='Could not clear storage: '+(err?.message||'unknown error')}
   finally{btn.disabled=false}
 }

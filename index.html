@@ -22,9 +22,52 @@
   <script src="vendor/lucide/lucide.min.js" defer></script>
   <script src="js/icons.js" defer></script>
   <script src="js/app.js" defer></script>
+  <!-- Accounts and sync (Supabase): vendored client, project settings, then the sync engine. -->
+  <script src="vendor/supabase-js-2.119.0/supabase.js" defer></script>
+  <script src="js/supabase-config.js" defer></script>
+  <script src="js/sync.js" defer></script>
   <script src="js/storage-diagnostics.js" defer></script>
 </head>
-<body>
+<body class="auth-pending">
+  <!-- Sign-in (js/sync.js): shown instead of the app until you're signed in. Email + password,
+       with "Create an account" and "Forgot password?" (emails a reset link back to this page). -->
+  <main id="authView" class="auth-view hidden">
+    <div class="card auth-card">
+      <div class="card-header">
+        <h1 id="authTitle" class="card-title">Sign in to Rehearsal</h1>
+        <p class="muted">Your scripts and recordings sync between your devices.</p>
+      </div>
+      <div class="card-content">
+        <form id="authForm" class="auth-step field-group" novalidate>
+          <div class="field">
+            <label for="authEmail" class="field-label">Email</label>
+            <input id="authEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false">
+          </div>
+          <div id="authPasswordField" class="field">
+            <div class="auth-label-row">
+              <label for="authPassword" class="field-label">Password</label>
+              <button id="authForgot" class="btn btn-link btn-sm" type="button">Forgot password?</button>
+            </div>
+            <input id="authPassword" type="password" autocomplete="current-password">
+            <p id="authPasswordHint" class="field-description hidden">At least 6 characters.</p>
+          </div>
+          <button id="authSubmit" class="btn btn-default btn-lg" type="submit">Sign in</button>
+          <p class="auth-switch muted"><span id="authSwitchText">New to Rehearsal?</span> <button id="authSwitch" class="btn btn-link btn-sm" type="button">Create an account</button></p>
+        </form>
+        <form id="authNewPasswordForm" class="auth-step field-group hidden" novalidate>
+          <div class="field">
+            <label for="authNewPassword" class="field-label">New password</label>
+            <input id="authNewPassword" type="password" autocomplete="new-password">
+            <p class="field-description">At least 6 characters.</p>
+          </div>
+          <button id="authSaveNew" class="btn btn-default btn-lg" type="submit">Save password</button>
+        </form>
+        <p id="authNotice" class="auth-notice hidden" role="status"></p>
+        <p id="authError" class="auth-error hidden" role="alert"></p>
+      </div>
+    </div>
+  </main>
+
   <div class="app-shell">
     <aside id="sidebar" class="sidebar">
       <div class="sidebar-top">
@@ -129,6 +172,24 @@
 
       <!-- Settings: app-wide preferences, stored in this browser. -->
       <section id="settingsView" class="settings-view hidden" aria-label="Settings">
+        <section id="accountSection" class="settings-section hidden" aria-labelledby="accountSettingsTitle">
+          <div class="settings-section-header">
+            <h2 id="accountSettingsTitle" class="settings-section-title">Account</h2>
+            <p class="muted">Scripts and recordings sync to your account, so they're on every device you sign in on.</p>
+          </div>
+          <div class="card">
+            <div class="card-content settings-rows">
+              <div class="settings-row">
+                <div class="settings-row-text"><span class="settings-row-label">Signed in</span><span id="accountEmail" class="muted"></span></div>
+                <button id="signOut" class="btn btn-outline btn-lg" type="button"><i data-lucide="log-out" data-icon="inline-start"></i>Sign out</button>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row-text"><span class="settings-row-label">Sync</span><span id="syncStatus" class="muted" role="status"></span></div>
+                <button id="syncNow" class="btn btn-outline btn-lg" type="button"><i data-lucide="refresh-cw" data-icon="inline-start"></i>Sync now</button>
+              </div>
+            </div>
+          </div>
+        </section>
         <section class="settings-section" aria-labelledby="generalSettingsTitle">
           <div class="settings-section-header">
             <h2 id="generalSettingsTitle" class="settings-section-title">General</h2>
