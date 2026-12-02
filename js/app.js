@@ -2243,15 +2243,20 @@ $('start').onclick=async()=>{
   }
 };
 $('stop').onclick=()=>{stop();releaseMicIfIdle()};
-// Counts down (big number above the play bar) before the first line; Stop cancels it.
+// Counts down before the first line: a translucent overlay over the teleprompter with each number
+// flashing large in the middle. The play bar stays above it, so Stop cancels it.
 let countdownTimer=null;
 function runCountdown(seconds,done){
   const badge=$('playCountdown');
+  const area=$('playMain').getBoundingClientRect(); // cover just the teleprompter, not the header or scenes
+  Object.assign(badge.style,{top:area.top+'px',left:area.left+'px',width:area.width+'px',height:area.height+'px'});
   const tick=n=>{
     countdownTimer=null;
     if(!playing)return;
     if(n<=0){badge.classList.add('hidden');done();return}
-    badge.textContent=n;badge.classList.remove('hidden');
+    // Restart the flash on each number by swapping in a fresh element.
+    const number=el('span',String(n));number.className='play-countdown-number';
+    badge.replaceChildren(number);badge.classList.remove('hidden');
     status(`Starting in ${n}…`);
     countdownTimer=setTimeout(()=>tick(n-1),1000);
   };
