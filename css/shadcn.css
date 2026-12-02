@@ -19,6 +19,7 @@
  *   Field             https://ui.shadcn.com/r/styles/base-nova/field.json
  *   Label             https://ui.shadcn.com/r/styles/base-nova/label.json
  *   Progress          https://ui.shadcn.com/r/styles/base-nova/progress.json
+ *   Slider            https://ui.shadcn.com/r/styles/base-nova/slider.json
  *   Command           https://ui.shadcn.com/docs/components/base/command
  *
  * Tailwind's hover: variant only applies on devices that can hover, so hover rules
@@ -822,7 +823,7 @@ button.sidebar-group-label:focus-visible {
 /* Toggle and ToggleGroup                                                    */
 /*                                                                           */
 /*   <div class="toggle-group" data-spacing="0">                             */
-/*     <button class="toggle [toggle-outline]" aria-pressed="true|false">    */
+/*     <button class="toggle [toggle-outline] [toggle-sm]" aria-pressed="true|false"> */
 /*   data-spacing="0" joins the items into one segmented control.           */
 /* ======================================================================== */
 
@@ -851,6 +852,23 @@ button.sidebar-group-label:focus-visible {
 
 .toggle-outline {
   border-color: var(--input);
+}
+
+.toggle-sm {
+  height: 28px;
+  min-width: 28px;
+  padding: 0 10px;
+  border-radius: min(var(--radius-md), 12px);
+  font-size: 0.8rem;
+}
+
+.toggle-sm:has(> [data-icon="inline-start"]) {
+  padding-left: 6px;
+}
+
+.toggle-sm svg {
+  width: 14px;
+  height: 14px;
 }
 
 .toggle[aria-pressed="true"] {
@@ -904,6 +922,104 @@ button.sidebar-group-label:focus-visible {
 
 .toggle-group[data-spacing="0"] > .toggle-outline:not(:first-child) {
   border-left-width: 0;
+}
+
+/* ======================================================================== */
+/* Slider: <input type="range" class="slider" style="--slider-fill: 30%">  */
+/*                                                                           */
+/*   A native range input styled as shadcn's Slider (single thumb): a 4px   */
+/*   muted track, the filled part in primary, and a 12px white thumb with   */
+/*   a ring border that grows a 3px ring on hover, focus and drag. js/app.js */
+/*   keeps --slider-fill (the filled percentage) in step with the value.    */
+/* ======================================================================== */
+
+.slider {
+  --slider-fill: 0%;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  /* Undo base.css's text-field box (border, padding, background) for range inputs. */
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  touch-action: none;
+  appearance: none;
+}
+
+.slider:focus-visible {
+  outline: none;
+  border: 0;
+  box-shadow: none;
+}
+
+.slider:disabled {
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--primary) var(--slider-fill), var(--muted) var(--slider-fill));
+}
+
+.slider::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--muted);
+}
+
+.slider::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--primary);
+}
+
+.slider::-webkit-slider-thumb {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border: 1px solid var(--ring);
+  border-radius: 999px;
+  background: #fff;
+  transition: box-shadow 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  appearance: none;
+}
+
+.slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--ring);
+  border-radius: 999px;
+  background: #fff;
+  transition: box-shadow 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.slider:focus-visible::-webkit-slider-thumb,
+.slider:active::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent);
+}
+
+.slider:focus-visible::-moz-range-thumb,
+.slider:active::-moz-range-thumb {
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent);
+}
+
+@media (hover: hover) {
+  .slider:hover::-webkit-slider-thumb {
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent);
+  }
+
+  .slider:hover::-moz-range-thumb {
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent);
+  }
 }
 
 /* ======================================================================== */

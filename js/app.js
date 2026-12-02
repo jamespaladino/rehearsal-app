@@ -192,7 +192,8 @@ function placeMenuAside(content){
 // shadcn DropdownMenuSub with RadioItems: a trigger row that opens a list to its right.
 // options: [{label, icon?, checked, onSelect}] — the checked option shows a check mark.
 // extra: {value?, note?} — value shows muted at the end of the trigger (DropdownMenuShortcut),
-// note is a short explanation below the submenu options. triggerIcon may be null.
+// note is a short explanation below the submenu options, content is a custom element shown in
+// place of (or after) the options, such as a slider. triggerIcon may be null.
 // The submenu flips left / bottom-aligns when it would leave the window.
 function dropdownSubmenu(triggerIcon,triggerLabel,options,extra={}){
   const sub=el('div');sub.className='dropdown-menu-sub';
@@ -204,15 +205,18 @@ function dropdownSubmenu(triggerIcon,triggerLabel,options,extra={}){
   trigger.append(icon('chevron-right'));
   const content=el('div');content.className='dropdown-menu dropdown-menu-sub-content hidden';content.setAttribute('role','menu');
   for(const opt of options)content.append(dropdownRadioItem(opt));
+  if(extra.content)content.append(extra.content);
   if(extra.note){const note=el('div',extra.note);note.className='dropdown-menu-note';content.append(dropdownSeparator(),note)}
   const setOpen=open=>{content.classList.toggle('hidden',!open);trigger.toggleAttribute('data-open',open);trigger.setAttribute('aria-expanded',String(open));if(open)placeMenuAside(content)};
   // With a mouse, hovering opens and leaving closes, so a click only ever opens (a toggle would
   // close the submenu hover just opened). Touch screens toggle on tap.
   const hover=matchMedia('(hover: hover)').matches;
   trigger.onclick=e=>{e.stopPropagation();setOpen(hover||content.classList.contains('hidden'))};
-  if(hover){sub.onmouseenter=()=>setOpen(true);sub.onmouseleave=()=>setOpen(false)}
-  trigger.onkeydown=e=>{if(e.key==='ArrowRight'){e.preventDefault();setOpen(true);(content.querySelector('[aria-checked="true"]')||content.querySelector('button'))?.focus()}};
-  content.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='Escape'){e.preventDefault();e.stopPropagation();setOpen(false);trigger.focus()}};
+  // Leaving mid-drag (a button still held, e.g. on a slider) keeps the submenu open.
+  if(hover){sub.onmouseenter=()=>setOpen(true);sub.onmouseleave=e=>{if(!e.buttons)setOpen(false)}}
+  trigger.onkeydown=e=>{if(e.key==='ArrowRight'){e.preventDefault();setOpen(true);(content.querySelector('[aria-checked="true"]')||content.querySelector('button, input'))?.focus()}};
+  // ArrowLeft goes back to the trigger, except on a slider, where it changes the value.
+  content.onkeydown=e=>{if((e.key==='ArrowLeft'&&e.target.type!=='range')||e.key==='Escape'){e.preventDefault();e.stopPropagation();setOpen(false);trigger.focus()}};
   sub.append(trigger,content);
   return sub;
 }
@@ -363,6 +367,31 @@ $('detectionMenu').onclick=e=>e.stopPropagation();
 document.addEventListener('click',()=>setDetectionMenu(false));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('detectionMenu').classList.contains('hidden')){setDetectionMenu(false);$('detectionToggle').focus()}});
 updateDetectionButton(); // show the saved choice in Settings and the play bar
+// Countdown before a rehearsal starts (saved for this device): 0 (off) to 10 seconds, default 3.
+const COUNTDOWN_MAX=10;
+function countdownSeconds(){const n=Number(pref('rehearsal-countdown',3));return Number.isInteger(n)&&n>=0&&n<=COUNTDOWN_MAX?n:3}
+const countdownLabel=n=>n?`${n} second${n===1?'':'s'}`:'Off';
+// Settings menu row: "Countdown  3 seconds ›" opening a submenu with the slider.
+function countdownSubmenu(){
+  const current=countdownSeconds();
+  const wrap=el('div');wrap.className='play-countdown-setting';
+  const value=el('div',countdownLabel(current));value.className='play-countdown-setting-value';value.setAttribute('aria-hidden','true');
+  const slider=el('input');slider.type='range';slider.className='slider';
+  slider.min='0';slider.max=String(COUNTDOWN_MAX);slider.step='1';slider.value=String(current);
+  slider.setAttribute('aria-label','Countdown');slider.setAttribute('aria-valuetext',countdownLabel(current));
+  const fill=()=>slider.style.setProperty('--slider-fill',`${Number(slider.value)/COUNTDOWN_MAX*100}%`);fill();
+  const scale=el('div');scale.className='play-countdown-setting-scale';scale.setAttribute('aria-hidden','true');
+  scale.append(el('span','Off'),el('span',`${COUNTDOWN_MAX}s`));
+  wrap.append(value,slider,scale);
+  const sub=dropdownSubmenu('timer','Countdown',[],{value:countdownLabel(current),content:wrap});
+  slider.oninput=()=>{
+    const n=Number(slider.value),text=countdownLabel(n);
+    setPref('rehearsal-countdown',n);
+    value.textContent=text;slider.setAttribute('aria-valuetext',text);fill();
+    sub.querySelector('.dropdown-menu-shortcut').textContent=text;
+  };
+  return sub;
+}
 function renderPlaySettings(){
   const size=dropdownSubmenu('type','Font size',DIALOGUE_SIZES.map(o=>({
     label:o.label,checked:o===dialogueSize,onSelect:()=>{
@@ -374,7 +403,7 @@ function renderPlaySettings(){
       $('playSettingsMenu').querySelector('.dropdown-menu-sub-trigger').focus({preventScroll:true});
     },
   })),{value:dialogueSize.label});
-  $('playSettingsMenu').replaceChildren(size);
+  $('playSettingsMenu').replaceChildren(size,countdownSubmenu());
 }
 function setPlaySettings(open){
   if(open){setPlayDetection(false);renderPlaySettings()}
@@ -2153,10 +2182,12 @@ function renderPrompter(){
 // Per-line VAD override (your lines, shown when a speech engine is chosen): the line advances
 // after you speak and pause instead of waiting for its cue. Saved on the line (t.vad).
 function vadToggle(t){
-  const b=el('button');b.type='button';b.className='prompter-vad';
-  const sync=()=>{b.setAttribute('aria-pressed',String(!!t.vad));setTip(b,t.vad?'This line uses VAD — click to use speech detection':'Use VAD for this line')};
+  // shadcn Button, xs: outline when off, default (filled) when on.
+  const b=el('button');b.type='button';
+  const sync=()=>{b.className=`btn btn-xs ${t.vad?'btn-default':'btn-outline'} prompter-vad`;b.setAttribute('aria-pressed',String(!!t.vad));setTip(b,t.vad?'This line uses VAD — click to use speech detection':'Use VAD for this line')};
   b.setAttribute('aria-label','Use VAD for this line');
-  b.append(icon('audio-lines'),el('span','VAD'));
+  const glyph=icon('audio-lines');glyph.dataset.icon='inline-start';
+  b.append(glyph,el('span','VAD'));
   b.onclick=e=>{
     e.stopPropagation();
     rememberScriptEdit();
@@ -2203,7 +2234,8 @@ $('start').onclick=async()=>{
     const session=await startEngineSession(mic,engine,isCurrent);
     if(!isCurrent()){session?.close();return}
     engineSession=session;playStart=null;playing=true;
-    idx=firstPlayable(sceneRange.start);setTransport('playing');next();
+    idx=firstPlayable(sceneRange.start);setTransport('playing');display();
+    runCountdown(countdownSeconds(),next);
   }catch(e){
     if(isCurrent()||context&&audioCtx===context){
       stop();releaseMicIfIdle();alert('Could not start rehearsal: '+e.message);
@@ -2211,6 +2243,24 @@ $('start').onclick=async()=>{
   }
 };
 $('stop').onclick=()=>{stop();releaseMicIfIdle()};
+// Counts down (big number above the play bar) before the first line; Stop cancels it.
+let countdownTimer=null;
+function runCountdown(seconds,done){
+  const badge=$('playCountdown');
+  const tick=n=>{
+    countdownTimer=null;
+    if(!playing)return;
+    if(n<=0){badge.classList.add('hidden');done();return}
+    badge.textContent=n;badge.classList.remove('hidden');
+    status(`Starting in ${n}…`);
+    countdownTimer=setTimeout(()=>tick(n-1),1000);
+  };
+  tick(seconds);
+}
+function cancelCountdown(){
+  if(countdownTimer!==null){clearTimeout(countdownTimer);countdownTimer=null}
+  $('playCountdown').classList.add('hidden');
+}
 function next(){if(!playing)return;cancelAnimationFrame(raf);if(engineListen){engineListen.cancel();engineListen=null}idx=firstPlayable(idx);if(idx>=sceneRange.end){status('Scene complete');stop(true);releaseMicIfIdle();return}display();let t=script.turns[idx];if(t.who==='beat'){let seconds=beatSeconds(t);status(`Beat — ${seconds} second${seconds===1?'':'s'}…`);beatTimer=setTimeout(()=>{beatTimer=null;idx++;next()},seconds*1000);return}if(t.who==='them'){status('Playing reader…');if(!t.audio){status('Reader recording missing — skipping');idx++;setTimeout(next,250);return}playReaderLine(t);return}else if(useEngineFor(t)){listenWithEngine(t)}else{partsNeeded=lineParts(t.text);partsHeard=0;status(partsNeeded>1?`Listening for your line… (part 1 of ${partsNeeded})`:'Listening for your line…');heard=false;speechAt=0;lastVoice=0;listen()}}
 // Plays one reader line. Back-to-back reader lines use the script's Reader spacing:
 // a pause after this line ends, or (negative) starting the next line before this one ends.
@@ -2260,4 +2310,4 @@ function listen(){if(!playing)return;let a=new Float32Array(analyser.fftSize);an
   if(partsHeard<partsNeeded){heard=false;status(`Keep going… (part ${partsHeard+1} of ${partsNeeded})`)}
   else{idx++;next();return}
 }}raf=requestAnimationFrame(listen)}
-function stop(done=false){const wasStarting=!!playStart;playStart=null;playing=false;cancelAnimationFrame(raf);stopEngineSession();if(beatTimer!==null){clearTimeout(beatTimer);beatTimer=null}if(gapTimer!==null){clearTimeout(gapTimer);gapTimer=null}playingAudios.forEach(a=>a.pause());playingAudios.clear();activeAudio=null;decodedReaderTakes.clear();/* Keep microphone permission/stream alive until explicitly released. */if(audioCtx){audioCtx.close();audioCtx=null}setTransport('idle');if(wasStarting)releaseMicIfIdle();if(!done&&$('status'))status('Stopped')}
+function stop(done=false){const wasStarting=!!playStart;playStart=null;playing=false;cancelCountdown();cancelAnimationFrame(raf);stopEngineSession();if(beatTimer!==null){clearTimeout(beatTimer);beatTimer=null}if(gapTimer!==null){clearTimeout(gapTimer);gapTimer=null}playingAudios.forEach(a=>a.pause());playingAudios.clear();activeAudio=null;decodedReaderTakes.clear();/* Keep microphone permission/stream alive until explicitly released. */if(audioCtx){audioCtx.close();audioCtx=null}setTransport('idle');if(wasStarting)releaseMicIfIdle();if(!done&&$('status'))status('Stopped')}
