@@ -287,6 +287,7 @@ function renderPlayDetection(){
     const key='detect-'+o.value;
     const choice=item(dropdownRadioItem({label:o.label,checked:o.value===detection,onSelect:pick(()=>{
       setPref('rehearsal-line-detection',o.value);
+      preloadEngine(o.value);
       if(playing)status('Line detection changes next time you press Start');
     },key)}),key);
     return withDetails(choice,o.label,o.description);
@@ -1217,6 +1218,7 @@ function openPlayPane(){
   const kept=sceneRange.scriptId===script.id&&all.find(scene=>scene.start===sceneRange.start);
   selectScene(kept||all[0]);
   setPlaySettings(false);setPlayDetection(false);updateDetectionButton();
+  preloadEngine(lineDetection()); // so pressing play on the teleprompter doesn't wait for the model
   setScenesOpen(mobileQuery.matches?false:scenesPreferred);
   $('playPane').classList.remove('hidden');document.body.style.overflow='hidden';
   display(true); // center the cued line now that the pane is visible
@@ -1798,6 +1800,16 @@ function render(){
     add.onclick=e=>{e.stopPropagation();openInsert(add)};
     dots.onclick=e=>{e.stopPropagation();showBlockMenu(menu,div,dots,()=>{
       if(t.who==='beat')menu.append(dropdownSubmenu('timer',secondsLabel(beatSeconds(t)),durationOptions()),dropdownSeparator());
+      // Per-line VAD override: with a speech engine chosen, this line still advances on speak-then-pause.
+      if(t.who==='me'){
+        const vad=dropdownSwitchItem('audio-lines','Always use VAD',!!t.vad,()=>{
+          rememberScriptEdit();
+          if(t.vad)delete t.vad;else t.vad=true;
+          vad.setAttribute('aria-checked',String(!!t.vad));vad.querySelector('.switch').toggleAttribute('data-checked',!!t.vad);
+          queueSave(true);
+        });
+        menu.append(vad,dropdownSeparator());
+      }
       menu.append(dropdownSubmenu('repeat','Turn into',turnIntoOptions(t,onTypeChange)),dropdownSeparator());
       const up=menuItem('Move up',()=>move(-1),undefined,'arrow-up');up.disabled=i===0;
       const down=menuItem('Move down',()=>move(1),undefined,'arrow-down');down.disabled=i===script.turns.length-1;
@@ -1995,13 +2007,22 @@ const PAUSE_MARKERS=/\(\s*(?:then|beat)\s*\)/gi;
 const spokenText=text=>(text||'').replace(PAUSE_MARKERS,' ');
 const lastWords=(text,n=8)=>{const w=text.trim().split(/\s+/);return (w.length>n?'… ':'')+w.slice(-n).join(' ')};
 const detectionLabel=id=>({vosk:'Vosk',sherpa:'Sherpa-ONNX'}[id]||id);
+// Import the engine bridge (once). import() resolves against this script (js/), so build the URL from the page instead.
+const importEngineModule=async()=>engineModule||=await import(new URL('speech-lab/js/rehearsal-engine.js',document.baseURI).href);
+// Starts downloading/initialising a speech engine in the background when play mode opens, so it's
+// ready by the time you press play. loadEngine() loads each model once per page and shares an
+// in-flight load, so Start just picks up where this left off (with its progress). Failures are
+// left for Start to report (it retries the load).
+function preloadEngine(id){
+  if(id==='vad')return;
+  importEngineModule().then(m=>m.loadEngine(id)).catch(e=>console.warn('Speech engine preload failed',e));
+}
 // Loads the chosen engine and attaches it to the microphone. Falls back to voice activity on failure.
 async function startEngineSession(mic,id,isCurrent){
   if(id==='vad')return null;
   const name=detectionLabel(id);
   try{
-    // import() resolves against this script (js/), so build the URL from the page instead.
-    engineModule=await import(new URL('speech-lab/js/rehearsal-engine.js',document.baseURI).href);
+    await importEngineModule();
     if(!isCurrent())return null;
     await engineModule.loadEngine(id,({stage,fraction,downloading})=>{
       if(!isCurrent())return;
@@ -2033,7 +2054,7 @@ function listenWithEngine(t){
   h.done.then(r=>{if(engineListen!==h||!r||!playing)return;engineListen=null;idx++;next()});
 }
 function useEngineFor(t){
-  if(!engineSession)return false;
+  if(!engineSession||t.vad)return false;
   if(shortLinesUseVad()&&engineModule.wordCount(spokenText(t.text))<cueWords())return false;
   return true;
 }
@@ -2111,6 +2132,7 @@ function renderPrompter(){
     const line=el('li');line.className='prompter-line';line.dataset.who=t.who;line.dataset.index=sceneRange.start+k;
     const who=t.who==='me'?script.meCharacter:t.who==='them'?(t.character||'Reader'):'';
     const name=el('div',who&&who+cueSuffix(t));name.className='prompter-character';
+    if(t.who==='me'&&t.vad){const flag=el('span');flag.className='prompter-flag prompter-flag-vad';flag.dataset.tooltip='Always uses VAD';flag.setAttribute('aria-label','Always uses VAD');flag.append(icon('audio-lines'));name.append(flag)}
     if(t.who==='them'&&!t.audio){const flag=el('span');flag.className='prompter-flag';flag.dataset.tooltip='Not recorded';flag.setAttribute('aria-label','Not recorded');flag.append(icon('circle-exclamation-point'));name.append(flag);line.dataset.unrecorded=''}
     const text=el('div',t.text||'');text.className='prompter-text';
     line.append(name,text);list.append(line);
