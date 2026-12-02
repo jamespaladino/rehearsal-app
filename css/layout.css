@@ -55,11 +55,29 @@
   --foreground: var(--sidebar-item-foreground);
 }
 
+/* Icon-only brand: the spiral, labelled "Wildline" for screen readers. */
 .sidebar-brand {
+  display: inline-flex;
+  align-items: center;
   color: var(--foreground);
-  font-family: var(--font-heading);
-  font-size: 19px;
-  letter-spacing: -0.5px;
+}
+
+/* The Wildline spiral (icons/wildline.svg), drawn in the current text colour so it follows the theme. */
+.brand-mark {
+  display: inline-block;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  -webkit-mask: url(../icons/wildline.svg) center / contain no-repeat;
+  mask: url(../icons/wildline.svg) center / contain no-repeat;
+}
+
+.brand-mark-lg {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 8px;
+  color: var(--foreground);
 }
 
 .sidebar-buttons {
@@ -529,8 +547,26 @@ body:is(.auth-pending, .auth-required) > :not(#authView, script, dialog, templat
   place-items: center;
 }
 
-.auth-card {
+.auth-panel {
+  display: grid;
+  gap: 24px;
   width: min(400px, 100%);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* Logo and title, centred above the sign-in form. */
+.auth-brand {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.auth-brand .brand-mark-lg {
+  width: 40px;
+  height: 40px;
+  margin: 0;
 }
 
 .auth-step .btn {

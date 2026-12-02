@@ -1,4 +1,6 @@
-# Rehearsal
+# Wildline
+
+*Learn the lines. Lose the script.*
 
 A browser-based screenplay rehearsal app. Write a scene, record the other characters' lines, then rehearse: the app plays each reader line and listens for you to say yours before moving on.
 

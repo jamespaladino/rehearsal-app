@@ -56,7 +56,7 @@ function setTheme(choice){themeChoice=choice;applyTheme();try{localStorage.setIt
 applyTheme();
 systemDark.addEventListener('change',()=>{if(themeChoice==='system')applyTheme()});
 
-let db,script=null,recorder=null,stream=null,chunks=[],audioCtx=null,analyser=null,raf=null,playing=false,idx=0,heard=false,speechAt=0,lastVoice=0,noiseFloor=.015,activeAudio=null,beatTimer=null,partsNeeded=1,partsHeard=0,gapTimer=null;
+let db,script=null,recorder=null,stream=null,chunks=[],audioCtx=null,levelTap=null,vadListening=false,playing=false,idx=0,heard=false,speechAt=0,lastVoice=0,noiseFloor=.015,activeAudio=null,beatTimer=null,partsNeeded=1,partsHeard=0,gapTimer=null;
 // Every reader recording currently sounding (more than one while lines overlap).
 const playingAudios=new Set();
 // A single shared microphone stream is reused for recording and rehearsal.
@@ -134,10 +134,10 @@ function updateInstallStatus(){
   const macSafari=/Macintosh/.test(ua)&&/Safari/.test(ua)&&!/Chrome|Chromium|Edg|Firefox/.test(ua)&&!isIOS();
   let text;
   if(installed())text='Installed. You\'re using the app.';
-  else if(installPrompt)text='Add Rehearsal to this device.';
+  else if(installPrompt)text='Add Wildline to this device.';
   else if(isIOS())text='In Safari, tap Share, then Add to Home Screen.';
   else if(macSafari)text='In Safari, choose File > Add to Dock.';
-  else if(/Firefox/.test(ua))text='Firefox can\'t install apps. Open Rehearsal in Chrome, Edge or Safari to install it.';
+  else if(/Firefox/.test(ua))text='Firefox can\'t install apps. Open Wildline in Chrome, Edge or Safari to install it.';
   else text='Use Install in the address bar or browser menu. If it\'s already installed, open it from there.';
   $('installStatus').textContent=text;
   btn.classList.toggle('hidden',!installPrompt||installed());
@@ -2239,6 +2239,52 @@ function setTransport(state){
   for(const button of buttons)button.classList.toggle('hidden',button!==current);
   if(hadFocus)current.focus({preventScroll:true});
 }
+// Microphone level for voice activity, measured in an AudioWorklet. It runs on the audio thread, so
+// it keeps going when the page is hidden (phone locked or another app in front), where
+// requestAnimationFrame stops. Posts the RMS of the last 2048 samples every 1024 (~20 ms at 48 kHz).
+const LEVEL_WORKLET=`class Level extends AudioWorkletProcessor{
+  constructor(){super();this.sum=0;this.prev=0;this.n=0}
+  process(inputs){const ch=inputs[0]&&inputs[0][0];if(ch){for(let i=0;i<ch.length;i++)this.sum+=ch[i]*ch[i];this.n+=ch.length;
+    if(this.n>=1024){this.port.postMessage(Math.sqrt((this.sum+this.prev)/(this.n*2)));this.prev=this.sum;this.sum=0;this.n=0}}return true}
+}
+registerProcessor('rehearsal-level',Level);`;
+async function attachLevelTap(context,mic){
+  const url=URL.createObjectURL(new Blob([LEVEL_WORKLET],{type:'application/javascript'}));
+  try{await context.audioWorklet.addModule(url)}finally{URL.revokeObjectURL(url)}
+  const tap=new AudioWorkletNode(context,'rehearsal-level',{numberOfInputs:1,numberOfOutputs:0});
+  tap.port.onmessage=e=>onLevel(e.data);
+  context.createMediaStreamSource(mic).connect(tap);
+  levelTap=tap;
+}
+// Keeps a run going to the end of the scene when you lock the phone or switch apps (without closing
+// the app): the mic and audio keep running and the lines keep advancing in the background. On top of
+// that, while a run is going:
+// - a screen wake lock stops the phone dimming and auto-locking mid-scene;
+// - the lock screen / notification shows the scene with a Stop control (Media Session);
+// - if the OS suspends or interrupts the audio (a call, Siri, iOS backgrounding), it's resumed as
+//   soon as it can be, and the teleprompter re-centres on the current line when you come back.
+let wakeLock=null;
+async function requestWakeLock(){
+  if(!playing||wakeLock||!('wakeLock' in navigator)||document.visibilityState!=='visible')return;
+  try{wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null})}catch(e){}
+}
+function keepRunAlive(on){
+  if(on)requestWakeLock();else if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null}
+  if(audioCtx)audioCtx.onstatechange=on?resumeRunAudio:null;
+  const media=navigator.mediaSession;if(!media)return;
+  try{
+    media.metadata=on?new MediaMetadata({title:$('playSceneTitle').textContent||'Wildline',artist:script?.title||'',artwork:[{src:'icons/icon-512.png',sizes:'512x512',type:'image/png'}]}):null;
+    media.playbackState=on?'playing':'none';
+    const end=on?()=>{stop();releaseMicIfIdle()}:null;
+    for(const action of ['pause','stop'])try{media.setActionHandler(action,end)}catch(e){}
+  }catch(e){}
+}
+function resumeRunAudio(){if(playing&&audioCtx&&audioCtx.state!=='running'&&audioCtx.state!=='closed')audioCtx.resume().catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{
+  if(!playing||document.visibilityState!=='visible')return;
+  resumeRunAudio();requestWakeLock();
+  if(!$('playPane').classList.contains('hidden'))display(true);
+});
 $('start').onclick=async()=>{
   if(!script||playStart||playing)return;
   if(!script.turns.slice(sceneRange.start,sceneRange.end).some(isPlayable))return alert('This scene has no lines yet');
@@ -2252,13 +2298,14 @@ $('start').onclick=async()=>{
     context=audioCtx=new AudioContext();
     await context.resume();
     if(!isCurrent())return;
-    const source=context.createMediaStreamSource(mic);
-    analyser=context.createAnalyser();analyser.fftSize=2048;source.connect(analyser);
+    await attachLevelTap(context,mic);
+    if(!isCurrent())return;
     const session=await startEngineSession(mic,engine,isCurrent);
     if(!isCurrent()){session?.close();return}
     engineSession=session;playStart=null;playing=true;
     idx=firstPlayable(sceneRange.start);setTransport('playing');display();
     runCountdown(countdownSeconds(),next);
+    keepRunAlive(true);
   }catch(e){
     if(isCurrent()||context&&audioCtx===context){
       stop();releaseMicIfIdle();alert('Could not start rehearsal: '+e.message);
@@ -2289,7 +2336,7 @@ function cancelCountdown(){
   if(countdownTimer!==null){clearTimeout(countdownTimer);countdownTimer=null}
   $('playCountdown').classList.add('hidden');
 }
-function next(){if(!playing)return;cancelAnimationFrame(raf);if(engineListen){engineListen.cancel();engineListen=null}idx=firstPlayable(idx);if(idx>=sceneRange.end){status('Scene complete');stop(true);releaseMicIfIdle();return}display();let t=script.turns[idx];if(t.who==='beat'){let seconds=beatSeconds(t);status(`Beat — ${seconds} second${seconds===1?'':'s'}…`);beatTimer=setTimeout(()=>{beatTimer=null;idx++;next()},seconds*1000);return}if(t.who==='them'){status('Playing reader…');if(!t.audio){status('Reader recording missing — skipping');idx++;setTimeout(next,250);return}playReaderLine(t);return}else if(useEngineFor(t)){listenWithEngine(t)}else{partsNeeded=lineParts(t.text);partsHeard=0;status(partsNeeded>1?`Listening for your line… (part 1 of ${partsNeeded})`:'Listening for your line…');heard=false;speechAt=0;lastVoice=0;listen()}}
+function next(){if(!playing)return;vadListening=false;if(engineListen){engineListen.cancel();engineListen=null}idx=firstPlayable(idx);if(idx>=sceneRange.end){status('Scene complete');stop(true);releaseMicIfIdle();return}display();let t=script.turns[idx];if(t.who==='beat'){let seconds=beatSeconds(t);status(`Beat — ${seconds} second${seconds===1?'':'s'}…`);beatTimer=setTimeout(()=>{beatTimer=null;idx++;next()},seconds*1000);return}if(t.who==='them'){status('Playing reader…');if(!t.audio){status('Reader recording missing — skipping');idx++;setTimeout(next,250);return}playReaderLine(t);return}else if(useEngineFor(t)){listenWithEngine(t)}else{partsNeeded=lineParts(t.text);partsHeard=0;status(partsNeeded>1?`Listening for your line… (part 1 of ${partsNeeded})`:'Listening for your line…');heard=false;speechAt=0;lastVoice=0;listen()}}
 // Plays one reader line. Back-to-back reader lines use the script's Reader spacing:
 // a pause after this line ends, or (negative) starting the next line before this one ends.
 async function playReaderLine(t){
@@ -2333,9 +2380,11 @@ async function playReaderLine(t){
     if(duration&&isCurrent()&&!advanced)gapTimer=setTimeout(advance,Math.max(0,duration-audio.currentTime+spacing)*1000);
   }).catch(e=>{cleanup();if(isCurrent()){stop();status('Playback failed: '+e.message)}});
 }
-function listen(){if(!playing)return;let a=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(a);let sum=0;for(let v of a)sum+=v*v;let rms=Math.sqrt(sum/a.length),now=performance.now();const threshold=Math.max(.022,noiseFloor*2.8);if(rms>threshold){if(!speechAt)speechAt=now;if(now-speechAt>120){if(!heard)status(partsNeeded>1?`Speaking… (part ${partsHeard+1} of ${partsNeeded})`:'Speaking…');heard=true;lastVoice=now}}else{speechAt=0;if(!heard)noiseFloor=noiseFloor*.98+rms*.02;if(heard&&now-lastVoice>850){
+// Voice activity: listen() arms it; onLevel() then runs on every level reading from the worklet.
+function listen(){if(playing)vadListening=true}
+function onLevel(rms){if(!playing||!vadListening)return;const now=performance.now();const threshold=Math.max(.022,noiseFloor*2.8);if(rms>threshold){if(!speechAt)speechAt=now;if(now-speechAt>120){if(!heard)status(partsNeeded>1?`Speaking… (part ${partsHeard+1} of ${partsNeeded})`:'Speaking…');heard=true;lastVoice=now}}else{speechAt=0;if(!heard)noiseFloor=noiseFloor*.98+rms*.02;if(heard&&now-lastVoice>850){
   partsHeard++;
   if(partsHeard<partsNeeded){heard=false;status(`Keep going… (part ${partsHeard+1} of ${partsNeeded})`)}
-  else{idx++;next();return}
-}}raf=requestAnimationFrame(listen)}
-function stop(done=false){const wasStarting=!!playStart;playStart=null;playing=false;cancelCountdown();cancelAnimationFrame(raf);stopEngineSession();if(beatTimer!==null){clearTimeout(beatTimer);beatTimer=null}if(gapTimer!==null){clearTimeout(gapTimer);gapTimer=null}playingAudios.forEach(a=>a.pause());playingAudios.clear();activeAudio=null;decodedReaderTakes.clear();/* Keep microphone permission/stream alive until explicitly released. */if(audioCtx){audioCtx.close();audioCtx=null}setTransport('idle');if(wasStarting)releaseMicIfIdle();if(!done&&$('status'))status('Stopped')}
+  else{vadListening=false;idx++;next();return}
+}}}
+function stop(done=false){const wasStarting=!!playStart;playStart=null;playing=false;vadListening=false;cancelCountdown();keepRunAlive(false);stopEngineSession();if(beatTimer!==null){clearTimeout(beatTimer);beatTimer=null}if(gapTimer!==null){clearTimeout(gapTimer);gapTimer=null}playingAudios.forEach(a=>a.pause());playingAudios.clear();activeAudio=null;decodedReaderTakes.clear();/* Keep microphone permission/stream alive until explicitly released. */if(levelTap){levelTap.port.onmessage=null;levelTap.disconnect();levelTap=null}if(audioCtx){audioCtx.close();audioCtx=null}setTransport('idle');if(wasStarting)releaseMicIfIdle();if(!done&&$('status'))status('Stopped')}

@@ -3,11 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Rehearsal V1</title>
+  <title>Wildline – Learn the lines. Lose the script.</title>
   <!-- Home-screen install: the installed app keeps its scripts and recordings (see Storage in Settings). -->
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <meta name="apple-mobile-web-app-title" content="Rehearsal">
+  <meta name="apple-mobile-web-app-title" content="Wildline">
   <meta name="theme-color" content="#f9f9fa" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f0f0f" media="(prefers-color-scheme: dark)">
 
@@ -32,46 +34,44 @@
   <!-- Sign-in (js/sync.js): shown instead of the app until you're signed in. Email + password,
        with "Create an account" and "Forgot password?" (emails a reset link back to this page). -->
   <main id="authView" class="auth-view hidden">
-    <div class="card auth-card">
-      <div class="card-header">
-        <h1 id="authTitle" class="card-title">Sign in to Rehearsal</h1>
-        <p class="muted">Your scripts and recordings sync between your devices.</p>
-      </div>
-      <div class="card-content">
-        <form id="authForm" class="auth-step field-group" novalidate>
-          <div class="field">
-            <label for="authEmail" class="field-label">Email</label>
-            <input id="authEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false">
+    <div class="auth-panel">
+      <header class="auth-brand">
+        <span class="brand-mark brand-mark-lg" aria-hidden="true"></span>
+        <h1 id="authTitle" class="card-title">Sign in to Wildline</h1>
+      </header>
+      <form id="authForm" class="auth-step field-group" novalidate>
+        <div class="field">
+          <label for="authEmail" class="field-label">Email</label>
+          <input id="authEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false">
+        </div>
+        <div id="authPasswordField" class="field">
+          <div class="auth-label-row">
+            <label for="authPassword" class="field-label">Password</label>
+            <button id="authForgot" class="btn btn-link btn-sm" type="button">Forgot password?</button>
           </div>
-          <div id="authPasswordField" class="field">
-            <div class="auth-label-row">
-              <label for="authPassword" class="field-label">Password</label>
-              <button id="authForgot" class="btn btn-link btn-sm" type="button">Forgot password?</button>
-            </div>
-            <input id="authPassword" type="password" autocomplete="current-password">
-            <p id="authPasswordHint" class="field-description hidden">At least 6 characters.</p>
-          </div>
-          <button id="authSubmit" class="btn btn-default btn-lg" type="submit">Sign in</button>
-          <p class="auth-switch muted"><span id="authSwitchText">New to Rehearsal?</span> <button id="authSwitch" class="btn btn-link btn-sm" type="button">Create an account</button></p>
-        </form>
-        <form id="authNewPasswordForm" class="auth-step field-group hidden" novalidate>
-          <div class="field">
-            <label for="authNewPassword" class="field-label">New password</label>
-            <input id="authNewPassword" type="password" autocomplete="new-password">
-            <p class="field-description">At least 6 characters.</p>
-          </div>
-          <button id="authSaveNew" class="btn btn-default btn-lg" type="submit">Save password</button>
-        </form>
-        <p id="authNotice" class="auth-notice hidden" role="status"></p>
-        <p id="authError" class="auth-error hidden" role="alert"></p>
-      </div>
+          <input id="authPassword" type="password" autocomplete="current-password">
+          <p id="authPasswordHint" class="field-description hidden">At least 6 characters.</p>
+        </div>
+        <button id="authSubmit" class="btn btn-default btn-lg" type="submit">Sign in</button>
+        <p class="auth-switch muted"><span id="authSwitchText">New to Wildline?</span> <button id="authSwitch" class="btn btn-link btn-sm" type="button">Create an account</button></p>
+      </form>
+      <form id="authNewPasswordForm" class="auth-step field-group hidden" novalidate>
+        <div class="field">
+          <label for="authNewPassword" class="field-label">New password</label>
+          <input id="authNewPassword" type="password" autocomplete="new-password">
+          <p class="field-description">At least 6 characters.</p>
+        </div>
+        <button id="authSaveNew" class="btn btn-default btn-lg" type="submit">Save password</button>
+      </form>
+      <p id="authNotice" class="auth-notice hidden" role="status"></p>
+      <p id="authError" class="auth-error hidden" role="alert"></p>
     </div>
   </main>
 
   <div class="app-shell">
     <aside id="sidebar" class="sidebar">
       <div class="sidebar-top">
-        <strong class="sidebar-brand">Rehearsal</strong>
+        <strong class="sidebar-brand" role="img" aria-label="Wildline"><span class="brand-mark"></span></strong>
         <div class="sidebar-buttons">
           <button id="toggleScriptSearch" class="btn btn-ghost btn-icon-lg" type="button" aria-label="Search scripts" aria-haspopup="dialog" aria-expanded="false" aria-controls="scriptSearchDialog" data-tooltip="Search"><i data-lucide="search"></i></button>
           <button id="collapseSidebar" class="btn btn-ghost btn-icon-lg" type="button" aria-label="Close sidebar" data-tooltip="Close sidebar"><i data-lucide="panel-left"></i></button>
@@ -147,7 +147,7 @@
           <section class="card storage-diagnostics" aria-labelledby="storageDiagnosticsTitle">
             <div class="card-header"><h2 id="storageDiagnosticsTitle" class="card-title">Recording storage</h2></div>
             <div class="card-content">
-              <p class="muted">Record a two-second sample, wait for it to save, then close and reopen Rehearsal in the same browser or Home Screen app. Return here to check what survived.</p>
+              <p class="muted">Record a two-second sample, wait for it to save, then close and reopen Wildline in the same browser or Home Screen app. Return here to check what survived.</p>
               <div class="row">
                 <button id="saveStorageProbe" class="btn btn-default btn-lg" type="button">Record test sample</button>
                 <button id="checkStorageProbe" class="btn btn-outline btn-lg" type="button">Check storage</button>
@@ -254,7 +254,7 @@
         <section class="settings-section" aria-labelledby="installSettingsTitle">
           <div class="settings-section-header">
             <h2 id="installSettingsTitle" class="settings-section-title">Install</h2>
-            <p class="muted">Install Rehearsal to open it like an app, in its own window, without the browser around it.</p>
+            <p class="muted">Install Wildline to open it like an app, in its own window, without the browser around it.</p>
           </div>
           <div class="card">
             <div class="card-content settings-rows">
@@ -674,12 +674,12 @@
 
       <div class="import-columns">
         <div class="card">
-          <div class="card-header"><h2 id="youTitle" class="card-title">You</h2><p class="muted">The character you'll play, to save the script to Rehearsal.</p></div>
+          <div class="card-header"><h2 id="youTitle" class="card-title">You</h2><p class="muted">The character you'll play, to save the script to Wildline.</p></div>
           <div class="card-content">
             <div id="characters" class="import-characters"></div>
             <label for="title" class="import-label">Script name</label>
             <input id="title" autocomplete="off">
-            <button id="save" class="btn btn-default btn-lg" type="button"><i data-lucide="save" data-icon="inline-start"></i>Save to Rehearsal</button>
+            <button id="save" class="btn btn-default btn-lg" type="button"><i data-lucide="save" data-icon="inline-start"></i>Save to Wildline</button>
             <p id="saved" class="muted" role="status"></p>
           </div>
         </div>

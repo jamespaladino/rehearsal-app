@@ -223,7 +223,7 @@ async function loadScripts() {
   const sp = $('scriptPicker');
   sp.textContent = '';
   if (!state.scripts.length) {
-    sp.append(el('option', { value: '' }, 'No scripts found in Rehearsal'));
+    sp.append(el('option', { value: '' }, 'No scripts found in Wildline'));
     sp.disabled = true;
   } else {
     sp.disabled = false;

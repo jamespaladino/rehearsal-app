@@ -274,7 +274,7 @@
   // Email + password. Modes: 'signin', 'signup', 'reset' (email a reset link), 'newPassword'
   // (after opening that link, set a new one).
   const AUTH_MODES = {
-    signin: { title: 'Sign in to Rehearsal', submit: 'Sign in', switchText: 'New to Rehearsal?', switchLabel: 'Create an account', to: 'signup' },
+    signin: { title: 'Sign in to Wildline', submit: 'Sign in', switchText: 'New to Wildline?', switchLabel: 'Create an account', to: 'signup' },
     signup: { title: 'Create your account', submit: 'Create account', switchText: 'Already have an account?', switchLabel: 'Sign in', to: 'signin' },
     reset: { title: 'Reset your password', submit: 'Email me a reset link', switchText: 'Remembered it?', switchLabel: 'Sign in', to: 'signin' },
   };
