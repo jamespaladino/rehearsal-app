@@ -30,7 +30,12 @@
   <script src="js/sync.js" defer></script>
   <script src="js/storage-diagnostics.js" defer></script>
 </head>
-<body class="auth-pending">
+<body class="auth-pending booting">
+  <!-- Loading state: shown from first paint until the first view (last script or library) is ready. -->
+  <div id="bootLoader" class="boot-loader" role="status" aria-live="polite">
+    <span class="brand-mark boot-loader-mark" aria-hidden="true"></span>
+    <p class="muted">Loading your scripts</p>
+  </div>
   <!-- Sign-in (js/sync.js): shown instead of the app until you're signed in. Email + password,
        with "Create an account" and "Forgot password?" (emails a reset link back to this page). -->
   <main id="authView" class="auth-view hidden">

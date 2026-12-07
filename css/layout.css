@@ -534,8 +534,49 @@ button.switch:focus-visible {
 
 /* Until sign-in is settled, the app stays hidden (auth-pending, no flash of local scripts);
    while signed out, only the sign-in page shows (auth-required). */
-body:is(.auth-pending, .auth-required) > :not(#authView, script, dialog, template) {
+body:is(.auth-pending, .auth-required) > :not(#authView, #bootLoader, script, dialog, template) {
   display: none !important;
+}
+
+/* ---- Loading state (#bootLoader) ---------------------------------------- */
+
+/* While booting, only the loader shows, unless the sign-in page is up instead. */
+body.booting:not(.auth-required) > :not(#bootLoader, script, dialog, template) {
+  display: none !important;
+}
+
+body:is(:not(.booting), .auth-required) > #bootLoader {
+  display: none;
+}
+
+.boot-loader {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.boot-loader p {
+  margin: 0;
+}
+
+.boot-loader-mark {
+  width: 40px;
+  height: 40px;
+  color: var(--foreground);
+  animation: boot-loader-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes boot-loader-pulse {
+  50% { opacity: .4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-loader-mark { animation: none; }
 }
 
 .auth-view {

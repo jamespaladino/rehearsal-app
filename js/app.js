@@ -154,7 +154,7 @@ updateInstallStatus();
 // js/sync.js calls startApp() once the user is signed in (or right away when sync isn't set up),
 // so the last script is only restored after the account's latest copies have come down.
 let startApp;const appReady=new Promise(resolve=>{startApp=resolve});
-const req=indexedDB.open('rehearsal-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('scripts',{keyPath:'id'});req.onsuccess=async()=>{db=req.result;await appReady;try{const scripts=await getAll();const lastId=localStorage.getItem("rehearsal-last-opened");if(lastId==='tests'){await openTests();return}if(lastId==='settings'){await openSettings();return}const target=scripts.find(s=>s.id===lastId)||scripts[0];if(target)await openScript(target);else await library()}catch(e){console.error("Could not restore last script",e);await library()}};req.onerror=()=>alert('Local storage unavailable. Try a modern browser.');
+const req=indexedDB.open('rehearsal-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('scripts',{keyPath:'id'});req.onsuccess=async()=>{db=req.result;await appReady;try{const scripts=await getAll();const lastId=localStorage.getItem("rehearsal-last-opened");if(lastId==='tests'){await openTests();return}if(lastId==='settings'){await openSettings();return}const target=scripts.find(s=>s.id===lastId)||scripts[0];if(target)await openScript(target);else await library()}catch(e){console.error("Could not restore last script",e);await library()}finally{document.body.classList.remove('booting')}};req.onerror=()=>{document.body.classList.remove('booting');alert('Local storage unavailable. Try a modern browser.')};
 const store=(mode='readonly')=>db.transaction('scripts',mode).objectStore('scripts');const getAll=()=>new Promise((ok,no)=>{let r=store().getAll();r.onsuccess=()=>ok(r.result);r.onerror=no});
 // Saving stamps updatedAt only when the content changed (not when a script is just opened, which
 // updates lastUsed), so sync (js/sync.js) only sends real edits and the newest edit wins.
@@ -414,6 +414,11 @@ function countdownSubmenu(){
   };
   return sub;
 }
+// Reader playback speed (saved for this device). Pitch is kept, so voices don't sound sped up.
+const PLAYBACK_SPEEDS=[0.5,0.75,1,1.25,1.5,2];
+const playbackSpeedKey='rehearsal-playback-speed';
+function playbackSpeed(){const n=Number(pref(playbackSpeedKey,1));return PLAYBACK_SPEEDS.includes(n)?n:1}
+const speedLabel=rate=>rate===1?'Normal':`${rate}×`;
 function renderPlaySettings(){
   const size=dropdownSubmenu('type','Font size',DIALOGUE_SIZES.map(o=>({
     label:o.label,checked:o===dialogueSize,onSelect:()=>{
@@ -425,7 +430,14 @@ function renderPlaySettings(){
       $('playSettingsMenu').querySelector('.dropdown-menu-sub-trigger').focus({preventScroll:true});
     },
   })),{value:dialogueSize.label});
-  $('playSettingsMenu').replaceChildren(size,countdownSubmenu());
+  const speed=dropdownSubmenu('gauge','Playback speed',PLAYBACK_SPEEDS.map(rate=>({
+    label:speedLabel(rate),checked:rate===playbackSpeed(),onSelect:()=>{
+      setPref(playbackSpeedKey,rate);
+      renderPlaySettings();
+      $('playSettingsMenu').querySelectorAll('.dropdown-menu-sub-trigger')[1].focus({preventScroll:true});
+    },
+  })),{value:speedLabel(playbackSpeed())});
+  $('playSettingsMenu').replaceChildren(size,speed,countdownSubmenu());
 }
 function setPlaySettings(open){
   if(open){setPlayDetection(false);renderPlaySettings()}
@@ -442,6 +454,27 @@ function audioDuration(blob){
 // Cache the detected bounds with the original take. Only keep decoded audio for the
 // two most recently requested takes so rehearsing a long scene stays bounded.
 const readerTrimBounds=new WeakMap();
+// The trimmed part of a reader take as a 16-bit WAV, for playing at another speed.
+const trimmedTakes=new WeakMap();
+function trimmedTakeWav(blob,buffer,bounds){
+  const cached=trimmedTakes.get(blob);
+  if(cached?.bounds===bounds)return cached.wav;
+  const rate=buffer.sampleRate,channels=buffer.numberOfChannels;
+  const from=Math.floor(bounds.start*rate),length=Math.max(1,Math.min(buffer.length,Math.ceil(bounds.end*rate))-from);
+  const data=new DataView(new ArrayBuffer(44+length*channels*2));
+  const text=(at,s)=>{for(let i=0;i<s.length;i++)data.setUint8(at+i,s.charCodeAt(i))};
+  text(0,'RIFF');data.setUint32(4,36+length*channels*2,true);text(8,'WAVE');text(12,'fmt ');
+  data.setUint32(16,16,true);data.setUint16(20,1,true);data.setUint16(22,channels,true);data.setUint32(24,rate,true);
+  data.setUint32(28,rate*channels*2,true);data.setUint16(32,channels*2,true);data.setUint16(34,16,true);
+  text(36,'data');data.setUint32(40,length*channels*2,true);
+  const samples=Array.from({length:channels},(_,c)=>buffer.getChannelData(c));
+  for(let i=0,at=44;i<length;i++)for(let c=0;c<channels;c++,at+=2){
+    const v=Math.max(-1,Math.min(1,samples[c][from+i]||0));data.setInt16(at,v<0?v*0x8000:v*0x7fff,true);
+  }
+  const wav=new Blob([data],{type:'audio/wav'});
+  trimmedTakes.set(blob,{bounds,wav});
+  return wav;
+}
 const decodedReaderTakes=new Map();
 function decodeReaderTake(blob,context){
   const cached=decodedReaderTakes.get(blob);
@@ -2341,6 +2374,7 @@ function next(){if(!playing)return;vadListening=false;if(engineListen){engineLis
 // a pause after this line ends, or (negative) starting the next line before this one ends.
 async function playReaderLine(t){
   const context=audioCtx;
+  const rate=playbackSpeed();
   const following=script.turns[firstPlayable(idx+1)];
   const spacing=following?.who==='them'&&following.audio?readerSpacing():0;
   let advanced=false;
@@ -2359,6 +2393,8 @@ async function playReaderLine(t){
     if(buffer){
       let bounds=readerTrimBounds.get(t.audio);
       if(!bounds){bounds=findReaderTrim(buffer);readerTrimBounds.set(t.audio,bounds)}
+      // Off normal speed, play the trimmed take through an <audio> element, which keeps pitch.
+      if(rate!==1){playMedia(trimmedTakeWav(t.audio,buffer,bounds));return}
       const source=context.createBufferSource();
       source.buffer=buffer;
       source.connect(context.destination);
@@ -2369,16 +2405,21 @@ async function playReaderLine(t){
       return;
     }
   }
-  const url=URL.createObjectURL(t.audio);const audio=new Audio(url);
-  activeAudio=audio;playingAudios.add(audio);
-  const cleanup=()=>{URL.revokeObjectURL(url);playingAudios.delete(audio);if(activeAudio===audio)activeAudio=null};
-  audio.onended=()=>{cleanup();onEnded()};
-  audio.onerror=()=>{cleanup();advance()};
-  audio.play().then(async()=>{
-    if(spacing>=0||!isCurrent())return;
-    const duration=await audioDuration(t.audio).catch(()=>null);
-    if(duration&&isCurrent()&&!advanced)gapTimer=setTimeout(advance,Math.max(0,duration-audio.currentTime+spacing)*1000);
-  }).catch(e=>{cleanup();if(isCurrent()){stop();status('Playback failed: '+e.message)}});
+  playMedia(t.audio);
+  function playMedia(blob){
+    const url=URL.createObjectURL(blob);const audio=new Audio(url);
+    audio.preservesPitch=audio.webkitPreservesPitch=true;
+    audio.defaultPlaybackRate=audio.playbackRate=rate;
+    activeAudio=audio;playingAudios.add(audio);
+    const cleanup=()=>{URL.revokeObjectURL(url);playingAudios.delete(audio);if(activeAudio===audio)activeAudio=null};
+    audio.onended=()=>{cleanup();onEnded()};
+    audio.onerror=()=>{cleanup();advance()};
+    audio.play().then(async()=>{
+      if(spacing>=0||!isCurrent())return;
+      const duration=await audioDuration(blob).catch(()=>null);
+      if(duration&&isCurrent()&&!advanced)gapTimer=setTimeout(advance,Math.max(0,(duration-audio.currentTime)/rate+spacing)*1000);
+    }).catch(e=>{cleanup();if(isCurrent()){stop();status('Playback failed: '+e.message)}});
+  }
 }
 // Voice activity: listen() arms it; onLevel() then runs on every level reading from the worklet.
 function listen(){if(playing)vadListening=true}
