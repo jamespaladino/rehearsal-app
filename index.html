@@ -102,8 +102,6 @@
       </nav>
     </aside>
 
-    <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
-
     <div class="app-main">
       <header class="app-header">
         <button id="openSidebar" class="btn btn-ghost btn-icon-lg hidden" type="button" aria-label="Open sidebar" data-tooltip="Open sidebar"><i data-lucide="panel-left"></i></button>
@@ -284,6 +282,15 @@
             </div>
           </div>
         </section>
+        <!-- Phones only: on wider screens Tests is in the sidebar. -->
+        <div class="card settings-tests">
+          <div class="card-content settings-rows">
+            <div class="settings-row">
+              <span class="settings-row-label">Tests</span>
+              <button id="settingsOpenTests" class="btn btn-outline btn-lg" type="button" aria-label="Open tests">Open</button>
+            </div>
+          </div>
+        </div>
       </section>
 
       <main id="emptyLibrary" class="empty-library hidden">
@@ -325,6 +332,15 @@
         <button id="mobileBeatDuration" class="btn btn-ghost btn-icon-lg hidden" type="button" aria-label="Beat duration" aria-haspopup="true" aria-expanded="false"><i data-lucide="timer"></i></button>
       </div>
     </div>
+
+    <!-- Main menu on phones, in place of the sidebar's buttons. Scripts opens the sidebar's script list. -->
+    <nav id="mobileNav" class="mobile-nav" aria-label="Main">
+      <button id="navScripts" class="mobile-nav-item" type="button" aria-expanded="false" aria-controls="sidebar"><i data-lucide="scroll-text"></i>Scripts</button>
+      <button id="navSearch" class="mobile-nav-item" type="button" aria-haspopup="dialog"><i data-lucide="search"></i>Search</button>
+      <button id="navNew" class="mobile-nav-item" type="button"><i data-lucide="pen-line"></i>New script</button>
+      <button id="navImport" class="mobile-nav-item" type="button"><i data-lucide="arrow-down-to-line"></i>Import</button>
+      <button id="navSettings" class="mobile-nav-item" type="button"><i data-lucide="settings"></i>Settings</button>
+    </nav>
   </div>
 
   <dialog id="blockDrawer" class="drawer block-drawer" aria-labelledby="blockDrawerTitle">

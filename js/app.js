@@ -12,15 +12,15 @@ renderIcons();
 const $=id=>document.getElementById(id);
 const shell=document.querySelector('.app-shell');
 // Sidebar: docked beside the page on wider screens; on mobile (under 768px, shadcn's
-// breakpoint) it starts hidden and opens over the page with a backdrop.
+// breakpoint) it's the script list, opened over the page from the bottom bar (#mobileNav).
 const mobileQuery=matchMedia('(max-width: 767px)');
 function setSidebar(open){
   if(mobileQuery.matches){
     shell.classList.toggle('sidebar-mobile-open',open);
-    $('sidebarBackdrop').classList.toggle('hidden',!open);
-    document.body.style.overflow=open||!$('playPane').classList.contains('hidden')?'hidden':'';
-    $('openSidebar').classList.remove('hidden');
-    (open?$('collapseSidebar'):$('openSidebar')).focus({preventScroll:true});
+    // The list covers the page, so keep the keyboard and screen readers out of what's behind it.
+    appMain.inert=open;
+    if(!open&&$('sidebar').contains(document.activeElement))$('navScripts').focus({preventScroll:true});
+    syncMobileNavCurrent();
   }else{
     shell.classList.toggle('sidebar-closed',!open);
     $('openSidebar').classList.toggle('hidden',open);
@@ -29,14 +29,13 @@ function setSidebar(open){
 function closeMobileSidebar(){if(shell.classList.contains('sidebar-mobile-open'))setSidebar(false)}
 // Crossing the breakpoint resets to that size's default.
 function syncSidebarToViewport(){
-  shell.classList.remove('sidebar-mobile-open');$('sidebarBackdrop').classList.add('hidden');
+  shell.classList.remove('sidebar-mobile-open');$('editor').parentElement.inert=false;
   if(!$('playPane').classList.contains('hidden'))document.body.style.overflow='hidden';else document.body.style.overflow='';
-  $('openSidebar').classList.toggle('hidden',!mobileQuery.matches&&!shell.classList.contains('sidebar-closed'));
+  $('openSidebar').classList.toggle('hidden',!shell.classList.contains('sidebar-closed'));
 }
 mobileQuery.addEventListener('change',syncSidebarToViewport);syncSidebarToViewport();
 $('collapseSidebar').onclick=()=>setSidebar(false);
 $('openSidebar').onclick=()=>setSidebar(true);
-$('sidebarBackdrop').onclick=()=>setSidebar(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&shell.classList.contains('sidebar-mobile-open')&&!modalAction)setSidebar(false)});
 // Theme: 'system' (follows the device), 'light' or 'dark', chosen in Settings.
 const systemDark=window.matchMedia('(prefers-color-scheme: dark)');
@@ -1194,6 +1193,7 @@ function showView(name){
   }
   $('topViewTitle').classList.toggle('hidden',!name);
   if(name)$('topViewTitle').textContent=PAGES[name].title;
+  syncMobileNavCurrent();
   if(name==='tests')selectTestTab(activeTestTab);
 }
 async function openPage(name){
@@ -1221,7 +1221,7 @@ async function clearStorage(){
   }catch(err){$('modalMessage').textContent='Could not clear storage: '+(err?.message||'unknown error')}
   finally{btn.disabled=false}
 }
-$('openTests').onclick=openTests;$('openSettings').onclick=openSettings;
+$('openTests').onclick=$('settingsOpenTests').onclick=openTests;$('openSettings').onclick=openSettings;
 
 // ---- Import flow ----------------------------------------------------------
 // Import in the sidebar opens the file picker. Choosing a file opens the import pane (a full-page
@@ -1576,6 +1576,7 @@ const keyboardOpen=()=>!!window.visualViewport&&screenHeight()-window.visualView
 let keyboardHeight=0;
 const expectedKeyboardHeight=()=>keyboardHeight||screenHeight()*.46;
 function updateAppViewport(){
+  syncMobileNavVisible();
   if(!mobileQuery.matches)return;
   const viewport=window.visualViewport;
   if(!viewport||viewport.scale>1.01)return; // pinch-zoomed: leave the layout alone
@@ -1601,6 +1602,31 @@ window.addEventListener('scroll',updateAppViewport,{passive:true});
 window.addEventListener('pageshow',updateAppViewport);
 mobileQuery.addEventListener('change',updateAppViewport);
 updateAppViewport();
+
+// ---- Phones: the main menu along the bottom --------------------------------------------------
+// It gives its space to the keyboard, and to the editing bar while a block is being edited.
+function syncMobileNavVisible(){$('mobileNav').classList.toggle('hidden',!!mobileEditorField||keyboardOpen())}
+function syncMobileNavCurrent(){
+  const listOpen=shell.classList.contains('sidebar-mobile-open');
+  $('navScripts').setAttribute('aria-expanded',String(listOpen));
+  // Tests is opened from Settings on phones, so both pages belong to Settings.
+  const current=listOpen||!currentPage?'navScripts':'navSettings';
+  for(const item of $('mobileNav').children){
+    if(item.id===current)item.setAttribute('aria-current','true');else item.removeAttribute('aria-current');
+  }
+}
+$('navScripts').onclick=async()=>{
+  if(shell.classList.contains('sidebar-mobile-open')){setSidebar(false);return}
+  // No scripts to list: show the empty library, with its New script and Import buttons.
+  if(!(await getAll()).length){await returnToLibrary();return}
+  setSidebar(true);
+};
+$('navSearch').onclick=openScriptSearch;
+$('navNew').onclick=newScript;
+$('navImport').onclick=()=>$('openImport').click();
+$('navSettings').onclick=openSettings;
+mobileQuery.addEventListener('change',syncMobileNavCurrent);
+syncMobileNavCurrent();
 
 function placeFocusedField(field){
   if(!mobileQuery.matches||!appMain.contains(field)||scriptEditor.contains(field))return;
@@ -1654,6 +1680,7 @@ function syncMobileEditBar(){
     $('playPane').classList.contains('hidden')&&$('importPane').classList.contains('hidden'));
   if(openBlockMenu?.mobile&&(!visible||block!==openBlockMenu.origin))closeBlockMenu();
   mobileEditorField=visible?field:null;
+  syncMobileNavVisible();
   mobileEditBar.classList.toggle('hidden',!visible);
   const history=$('scriptHistory');
   if(visible){

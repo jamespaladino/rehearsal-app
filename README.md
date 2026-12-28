@@ -47,6 +47,10 @@ them. **Import** creates the script and opens it; exiting asks first. It needs a
 (`python3 speech-lab/serve.py`). The browser debug view is under **Tests → Import**. Tests:
 `node script-import/tests/run.js`. Details and known limitations: [script-import/README.md](script-import/README.md).
 
+## Main menu on phones
+
+Under 768px a bottom bar replaces the sidebar's buttons: **Scripts** (opens the script list), **Search**, **New script**, **Import** and **Settings**. **Tests** is at the end of Settings. The bar hides while the keyboard is open or a block is being edited.
+
 ## Settings
 
 **Settings** sits under Tests at the top of the sidebar. Choices are saved in this browser (`localStorage`).
