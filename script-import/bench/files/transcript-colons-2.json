@@ -1,0 +1,299 @@
+{
+"blocks": [
+{
+"type": "scene_heading",
+"text": "INT. DEPARTURES HALL, GATE 14 - MORNING",
+"who": null
+},
+{
+"type": "action",
+"text": "A departures board flickers: DELAYED. DELAYED. CANCELLED. A crowd groans as one.",
+"who": null
+},
+{
+"type": "action",
+"text": "JUNE O'HARA-VANCE, thirty, wedding dress stuffed into a rucksack, is first in a queue that has stopped being a queue.",
+"who": null
+},
+{
+"type": "character",
+"text": "JUNE",
+"who": "JUNE"
+},
+{
+"type": "dialogue",
+"text": "One seat. I don't need a window. I don't need a seat. Put me in with the dogs.",
+"who": "JUNE"
+},
+{
+"type": "character",
+"text": "GATE AGENT #2",
+"who": "GATE AGENT #2"
+},
+{
+"type": "dialogue",
+"text": "Ma'am, there are no dogs on this flight.",
+"who": "GATE AGENT #2"
+},
+{
+"type": "character",
+"text": "JUNE",
+"who": "JUNE"
+},
+{
+"type": "dialogue",
+"text": "Then there's room!",
+"who": "JUNE"
+},
+{
+"type": "action",
+"text": "Her phone buzzes. SCREEN: \"MUM (DO NOT ANSWER)\". She answers.",
+"who": null
+},
+{
+"type": "character",
+"text": "MUM",
+"who": "MUM"
+},
+{
+"type": "parenthetical",
+"text": "(filtered)",
+"who": "MUM"
+},
+{
+"type": "dialogue",
+"text": "Where are you? Two hundred people are eating prawns and looking at me.",
+"who": "MUM"
+},
+{
+"type": "character",
+"text": "JUNE",
+"who": "JUNE"
+},
+{
+"type": "dialogue",
+"text": "I'm fine. Tell them: the bride is fine. Tell them I said thank you for the toaster.",
+"who": "JUNE"
+},
+{
+"type": "character",
+"text": "MUM",
+"who": "MUM"
+},
+{
+"type": "dialogue",
+"text": "Which toaster? There are four.",
+"who": "MUM"
+},
+{
+"type": "character",
+"text": "JUNE",
+"who": "JUNE"
+},
+{
+"type": "dialogue",
+"text": "Four?",
+"who": "JUNE"
+},
+{
+"type": "character",
+"text": "MUM",
+"who": "MUM"
+},
+{
+"type": "dialogue",
+"text": "FOUR.",
+"who": "MUM"
+},
+{
+"type": "action",
+"text": "June hangs up. Behind her, WES, in a suit with a flower still pinned to it, lowers a newspaper.",
+"who": null
+},
+{
+"type": "character",
+"text": "WES",
+"who": "WES"
+},
+{
+"type": "dialogue",
+"text": "You're holding up the line.",
+"who": "WES"
+},
+{
+"type": "action",
+"text": "June turns. Doesn't scream. Considers it.",
+"who": null
+},
+{
+"type": "character",
+"text": "JUNE",
+"who": "JUNE"
+},
+{
+"type": "parenthetical",
+"text": "(to the agent)",
+"who": "JUNE"
+},
+{
+"type": "dialogue",
+"text": "Do you have two seats, but very far apart?",
+"who": "JUNE"
+},
+{
+"type": "character",
+"text": "GATE AGENT #2",
+"who": "GATE AGENT #2"
+},
+{
+"type": "dialogue",
+"text": "I have 11A and 34F.",
+"who": "GATE AGENT #2"
+},
+{
+"type": "character",
+"text": "WES",
+"who": "WES"
+},
+{
+"type": "dialogue",
+"text": "Perfect. Listen. I got as far as the car park. I sat in the car, and I thought, if she turns up I'll go in, and if she doesn't I'll never have to tell anyone I was sitting in the car. And then you ran past. In the dress. Quite fast, actually. I was impressed. So I followed you, which I realise sounds worse out loud than it did at the time.",
+"who": "WES"
+},
+{
+"type": "character",
+"text": "JUNE",
+"who": "JUNE"
+},
+{
+"type": "dialogue",
+"text": "You were in the car park.",
+"who": "JUNE"
+},
+{
+"type": "character",
+"text": "WES",
+"who": "WES"
+},
+{
+"type": "dialogue",
+"text": "Level 3.",
+"who": "WES"
+},
+{
+"type": "parenthetical",
+"text": "(beat)",
+"who": "WES"
+},
+{
+"type": "dialogue",
+"text": "I had the ticket validated.",
+"who": "WES"
+},
+{
+"type": "scene_heading",
+"text": "INT. AEROPLANE - DAY",
+"who": null
+},
+{
+"type": "action",
+"text": "Row 34. June, middle seat. A CHILD stares at the dress.",
+"who": null
+},
+{
+"type": "character",
+"text": "CHILD",
+"who": "CHILD"
+},
+{
+"type": "dialogue",
+"text": "Are you a princess?",
+"who": "CHILD"
+},
+{
+"type": "character",
+"text": "JUNE",
+"who": "JUNE"
+},
+{
+"type": "dialogue",
+"text": "No.",
+"who": "JUNE"
+},
+{
+"type": "character",
+"text": "CHILD",
+"who": "CHILD"
+},
+{
+"type": "dialogue",
+"text": "Are you a ghost?",
+"who": "CHILD"
+},
+{
+"type": "character",
+"text": "JUNE",
+"who": "JUNE"
+},
+{
+"type": "parenthetical",
+"text": "(giving this real thought)",
+"who": "JUNE"
+},
+{
+"type": "dialogue",
+"text": "What seat is 11A from here?",
+"who": "JUNE"
+},
+{
+"type": "action",
+"text": "The seatbelt sign goes off. BING.",
+"who": null
+},
+{
+"type": "character",
+"text": "JUNE AND WES",
+"who": "JUNE AND WES"
+},
+{
+"type": "dialogue",
+"text": "Excuse me.",
+"who": "JUNE AND WES"
+},
+{
+"type": "action",
+"text": "They meet halfway, by the toilets. It is not romantic. It is a little bit romantic.",
+"who": null
+},
+{
+"type": "character",
+"text": "WES",
+"who": "WES"
+},
+{
+"type": "dialogue",
+"text": "Hello.",
+"who": "WES"
+},
+{
+"type": "character",
+"text": "JUNE",
+"who": "JUNE"
+},
+{
+"type": "dialogue",
+"text": "Hi. Four toasters.",
+"who": "JUNE"
+},
+{
+"type": "character",
+"text": "WES",
+"who": "WES"
+},
+{
+"type": "dialogue",
+"text": "I know: I bought one.",
+"who": "WES"
+}
+]
+}

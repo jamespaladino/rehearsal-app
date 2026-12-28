@@ -49,6 +49,16 @@ export function parseFountain(source) {
     if (/^={3,}$/.test(line) || /^#/.test(line) || /^=(?!=)/.test(line)) { last = null; continue; } // page break, section, synopsis
 
     if (speech) {
+      // Text copied from a PDF can wrap a parenthetical over two or three lines.
+      if (line.startsWith('(') && !line.includes(')')) {
+        let end = i + 1;
+        while (end < i + 4 && !blankAt(end) && !lines[end].includes(')')) end++;
+        if (!blankAt(end) && lines[end].trim().endsWith(')')) {
+          push(makeBlock('parenthetical', strip(lines.slice(i, end + 1).map((l) => l.trim()).join(' ')), 0.95));
+          i = end;
+          continue;
+        }
+      }
       if (line.startsWith('(') && line.endsWith(')')) { push(makeBlock('parenthetical', strip(line), 0.98)); continue; }
       const t = strip(line.replace(/^~\s*/, ''));
       if (last && last.type === 'dialogue') last.text += '\n' + t;

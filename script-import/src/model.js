@@ -43,14 +43,16 @@ export const FLAGS = {
   orphan_dialogue: 'Dialogue-like text with no character before it.',
   no_dialogue: 'A character cue with no dialogue after it.',
   stitched: 'Dialogue continued across a page break; (MORE) and the repeated cue were merged.',
-  scanned_page: 'This page has no text layer (probably scanned); OCR is not available yet.',
+  scanned_page: 'This page is a scan and wasn’t read.',
   unusual_indent: 'Text at an indent that matches no block type in this document.',
+  misread: 'Read from a scan, with a word the reader was unsure of.',
+  similar_name: 'Used once, and nearly the same as a bigger part: probably a typo for it.',
   edited: 'Type set or confirmed by hand.',
 };
 
 // Flags that always mean "a person should look at this", whatever the confidence.
 // (A character with nothing after it usually means its dialogue was misread, or it isn't a cue.)
-const REVIEW_FLAGS = new Set(['dual_dialogue_unparsed', 'orphan_dialogue', 'unusual_indent', 'no_dialogue']);
+const REVIEW_FLAGS = new Set(['dual_dialogue_unparsed', 'orphan_dialogue', 'unusual_indent', 'no_dialogue', 'similar_name', 'misread']);
 
 export function makeBlock(type, text, confidence, extra = {}) {
   return {
@@ -84,6 +86,7 @@ export function finalize({ source, title = null, blocks, warnings = [], pages })
     const next = blocks[i + 1];
     if (!next || (next.type !== 'dialogue' && next.type !== 'parenthetical')) addFlag(b, 'no_dialogue');
   });
+  flagSimilarNames(blocks);
   for (const b of blocks) {
     b.confidence = round(b.confidence);
     if (b.type === 'character') {
@@ -112,6 +115,21 @@ export function finalize({ source, title = null, blocks, warnings = [], pages })
     warnings,
     stats: { ...(pages != null ? { pages } : {}), blocks: blocks.length, review: blocks.filter((b) => b.review).length },
   };
+}
+
+/**
+ * "FRANK POSTMAN" once, in a script full of "FRANK THE POSTMAN": that line would go to the
+ * reader without anyone noticing. Single-word names are left alone (MARA and YOUNG MARA are two parts).
+ */
+function flagSimilarNames(blocks) {
+  const list = characterList(blocks);
+  const words = (n) => n.split(' ').filter((w) => !/^(?:THE|A|AN|OF)$/.test(w)).join(' ');
+  for (const c of list) {
+    if (c.speeches > 1 || !c.name.includes(' ')) continue;
+    if (!list.some((o) => o !== c && o.speeches >= 3 && words(o.name) === words(c.name))) continue;
+    const b = blocks.find((x) => x.type === 'character' && x.text === c.name);
+    if (!b.meta.edited) addFlag(b, 'similar_name');
+  }
 }
 
 /** Unique characters, most speeches first (then first appearance), with every extension seen. */

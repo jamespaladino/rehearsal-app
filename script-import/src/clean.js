@@ -34,9 +34,29 @@ export function estimateLeftMargin(rows) {
   for (const x of sorted) {
     // Count rows within ±4pt so slightly jittery positions still form one group.
     const n = sorted.filter((y) => Math.abs(y - x) <= 4).reduce((sum, y) => sum + counts.get(y), 0);
-    if (n >= need) return x;
+    if (n >= need) return speechesStartAt(x, rows) ? marginBesideSpeeches(x, xs) : x;
   }
   return sorted[0];
+}
+
+// An extract can be nearly all dialogue, so the leftmost common indent is the speeches', not the
+// margin. Names set in above it give that away.
+function speechesStartAt(x, rows) {
+  let names = 0;
+  let speeches = 0;
+  for (let i = 0; i + 1 < rows.length; i++) {
+    const [a, b] = [rows[i], rows[i + 1]];
+    if (a.page !== b.page || a.segments.length !== 1 || !/^[^\p{Ll}(]*\p{Lu}[^\p{Ll}(]*(?:\(|$)/u.test(a.segments[0].text)) continue;
+    if (a.segments[0].x < x + 0.7 * IN || a.segments[0].x > x + 2 * IN) continue;
+    names++;
+    if (Math.abs(b.segments[0].x - x) <= 4) speeches++;
+  }
+  return names >= 2 && speeches >= names * 0.6;
+}
+
+function marginBesideSpeeches(x, xs) {
+  const further = xs.filter((v) => x - v >= 0.4 * IN && x - v <= 1.5 * IN);
+  return further.length ? median(further) : x - 1.0 * IN;
 }
 
 export function cleanRows(rows, pages) {
@@ -60,10 +80,13 @@ export function cleanRows(rows, pages) {
     }
   }
   const repeated = (zone, text) => {
-    if (pageCount < 3) return false;
+    if (pageCount < 2) return false;
     const pagesWith = seen.get(zone + ':' + text.replace(/\d+/g, '#').toLowerCase());
-    return pagesWith && pagesWith.size >= Math.max(2, Math.ceil(pageCount * 0.4));
+    return pagesWith && pagesWith.size >= Math.max(2, Math.ceil(pageCount * (pageCount < 3 ? 1 : 0.4)));
   };
+
+  // Stamps are set smaller than the script ("Property of ...", a casting office's header).
+  const bodySize = median(rows.flatMap((r) => r.segments.map((s) => s.size))) || 12;
 
   const out = [];
   for (const r of rows) {
@@ -74,6 +97,7 @@ export function cleanRows(rows, pages) {
         if (isPageNumber(s.text)) { drop(r, s, 'page number'); return false; }
         if (repeated(zone, s.text)) { drop(r, s, zone === 'top' ? 'running header' : 'running footer'); return false; }
         if (isContinuedMarker(s.text)) { drop(r, s, 'continued marker'); return false; }
+        if (s.size < bodySize * 0.85) { drop(r, s, 'stamp'); return false; }
         return true;
       });
     }

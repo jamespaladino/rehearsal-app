@@ -1,4 +1,5 @@
-// Import review UI, shared by the app's import flow and the Import test panel.
+// Reads script files for the app's import flow and the Import test panel, and renders the test
+// panel's block table.
 // DOM only: parsing lives in src/.
 //
 //   const result = await readScriptFile(file);
@@ -6,12 +7,13 @@
 //   review.load(result);            // renders the character list and the block table
 //   review.toScript({ title });     // Rehearsal script, using the chosen character and every edit
 
-import { importScript, toRehearsalScript, retypeBlock, acceptBlock, deleteBlock, guessMyCharacter, BLOCK_TYPES } from './src/index.js';
+import { importScript, toRehearsalScript, scriptTitle, retypeBlock, acceptBlock, deleteBlock, guessMyCharacter, BLOCK_TYPES } from './src/index.js';
 
 const PDFJS = new URL('../vendor/pdfjs-4.10.38/pdf.min.mjs', import.meta.url).href;
 const PDF_WORKER = new URL('../vendor/pdfjs-4.10.38/pdf.worker.min.mjs', import.meta.url).href;
 export const TYPE_LABEL = { scene_heading: 'Scene heading', action: 'Action', character: 'Character', parenthetical: 'Parenthetical', dialogue: 'Dialogue', transition: 'Transition' };
-export const ACCEPT ='.pdf,.fountain,.spmd,.fdx,.txt,application/pdf';
+export const ACCEPT = '.pdf,.docx,.fdx,.fountain,.spmd,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain';
+export { toRehearsalScript, scriptTitle };
 
 let pdfjs = null;
 async function loadPdfjs() {
@@ -22,11 +24,21 @@ async function loadPdfjs() {
   return pdfjs;
 }
 
-/** Reads a File (PDF, Fountain, FDX) into an ImportResult. pdf.js loads only for PDFs. */
-export async function readScriptFile(file) {
+/** Reads a File (PDF, Word, Final Draft, Fountain, text) into an ImportResult. pdf.js loads only for PDFs. */
+export async function readScriptFile(file, { onProgress } = {}) {
   const data = new Uint8Array(await file.arrayBuffer());
   const isPdf = data.length > 4 && String.fromCharCode(...data.subarray(0, 4)) === '%PDF';
-  return importScript({ name: file.name, data }, { pdfjs: isPdf ? await loadPdfjs() : null });
+  if (!isPdf) return importScript({ name: file.name, data });
+  let reader = null; // loaded on the first scanned page
+  try {
+    return await importScript({ name: file.name, data }, {
+      pdfjs: await loadPdfjs(),
+      onProgress,
+      readScan: async (page) => (reader ||= await (await import('./ocr.js')).openReader()).read(page),
+    });
+  } finally {
+    await reader?.close();
+  }
 }
 
 /** "PDF · 5 pages · 25 blocks" */

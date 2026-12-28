@@ -42,6 +42,16 @@ export function splitSceneNumber(text) {
   return { text: t.trim(), sceneNumber };
 }
 
+/** Act and scene labels in plays and TV scripts: "ACT ONE", "SCENE 2", "COLD OPEN". */
+export function isActHeading(text) {
+  return /^(?:(?:ACT|SCENE)\s+(?:\d+|[IVX]+|ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN)(?:[,.:\s-]+(?:SCENE|INT|EXT)\b.*)?\.?|COLD OPEN|TEASER|TAG|PROLOGUE|EPILOGUE)$/i.test(text.trim());
+}
+
+/** "END OF ACT TWO", "END OF EPISODE". */
+export function isEndLabel(text) {
+  return /^END OF (?:ACT|SHOW|EPISODE|TEASER|COLD OPEN|SCENE|PILOT|PLAY)\b[^.!?]{0,20}\.?$/i.test(text.trim());
+}
+
 const TRANSITION_WORDS = /^(?:FADE (?:IN|OUT|TO BLACK)|CUT TO BLACK|SMASH CUT|MATCH CUT|JUMP CUT|DISSOLVE|FADE OUT|BACK TO|INTERCUT|END CREDITS|THE END)\b/;
 
 /** Transitions end in "TO:" or are one of the standard fades and cuts. */
