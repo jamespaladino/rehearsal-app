@@ -414,6 +414,8 @@
 /* ---- Mobile: main menu along the bottom, script list over the page ------- */
 
 .mobile-nav,
+.scripts-title,
+.scripts-add,
 .settings-tests {
   display: none;
 }
@@ -505,8 +507,23 @@
     border-radius: var(--radius-lg);
   }
 
-  /* The bottom menu has these, so the sidebar is only the script list. */
+  .scripts-title {
+    display: block;
+    margin: 0;
+    color: var(--foreground);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 32px;
+  }
+
+  .scripts-add {
+    --foreground: var(--sidebar-item-foreground);
+    display: block;
+  }
+
+  /* On the Scripts page these are in the bottom menu or the add menu. */
   #openSidebar,
+  .sidebar-brand,
   .sidebar-buttons,
   .sidebar-pages {
     display: none;
