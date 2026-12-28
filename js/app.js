@@ -1868,6 +1868,10 @@ function monologueScenes(turns){
   });
   return scenes;
 }
+// Words said aloud: (directions) and loose punctuation such as "--" don't count.
+function spokenWordCount(text){
+  return text.replace(/\([^)]*\)/g,' ').split(/\s+|--+|[—…]|\.{2,}/).filter(word=>/[\p{L}\p{N}]/u.test(word)).length;
+}
 function renderScriptView(){
   const view=scriptView(),root=$('scriptView');
   root.classList.toggle('hidden',view==='normal');root.replaceChildren();
@@ -1897,6 +1901,8 @@ function renderScriptView(){
       const span=el('span',line.text);span.dataset.index=line.index;text.append(span);
     });
   }
+  const words=scenes.flat().reduce((sum,line)=>sum+spokenWordCount(line.text),0);
+  block(['block-text muted',`${words.toLocaleString()} ${words===1?'word':'words'}`]);
 }
 function render(){
   normalizeCharacters();
