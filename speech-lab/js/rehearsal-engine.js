@@ -1,11 +1,10 @@
-// Bridge between Rehearsal's play mode (a classic script) and the lab's speech engines.
+// Bridge between Rehearsal's play mode (a classic script) and the speech engines.
 // The app loads it on demand with import('./speech-lab/js/rehearsal-engine.js') when a speech
 // engine is chosen for voice detection (Vosk by default), so the app itself stays build-free and
 // loads nothing extra when VAD is chosen.
 //
-// Uses the same adapters, preprocessing and cue matching as the lab, so play mode behaves like
-// "Test full script": the line ends once its last N words (the cue) are heard. Vosk is
-// told each line's words first, which helps it with muffled speech.
+// A line ends once its last N words (the cue) are heard. Vosk is told each line's words first,
+// which helps it with muffled speech.
 
 import { SherpaAdapter } from './engines/sherpa.js';
 import { VoskAdapter } from './engines/vosk.js';
@@ -63,7 +62,6 @@ export async function startSession(id, stream, { chunkMs = 100, threshold = 0.7 
   let drain = Promise.resolve(); // previous line's recognition finishing
   const mic = await openMicrophone({
     stream,
-    record: false,
     onSamples: (x) => { if (active && chunker) chunker.push(x); },
   });
 

@@ -30,25 +30,7 @@ It also scores anything in `fixtures/real/` that has an answer key (`my-script.j
 playing, and picking a name saves the script and opens it. Blocks that need review arrive with
 `turn.check`, which the editor highlights until someone taps into the block or chooses its type.
 
-Open <http://localhost:8000/> and choose **Tests → Import** for the browser debug view.
-
-Choose or drop a file to see every block with its type and confidence; rows that need review are
-highlighted (the reasons are in each block's `flags`, printed by the CLI, not shown as badges). A
-character with nothing after it is always highlighted. The **All / Review** toggle switches between
-every block and just the flagged ones.
-
-Fix blocks before saving:
-- **Change a type:** pick it from the dropdown. Flagged rows start on "Choose type": pick a
-  type (the right one may be the one it guessed) to clear the flag.
-- **Delete:** press 🗑.
-
-Flagged rows show these controls all the time; other rows show them when you hover or tab to
-them, because the real mistake can sit on an unflagged row (a cue read as action leaves the
-dialogue under it flagged). Edits recompute speakers, the character list and the review count.
-**Undo** steps back. Pick your character and press **Save to
-Rehearsal** to create a new script, then open it from the link.
-
-**Debug view on the command line:**
+**Debug view**, on the command line:
 
 ```sh
 node script-import/cli.js path/to/script.pdf             # PDFs need Node 20+
@@ -130,12 +112,10 @@ transcripts and text pasted from a PDF. `parseLayout(pages, { ruleset })` overri
 | `src/index.js` | `importScript`, `detectFormat`, re-exports |
 | `src/fountain.js`, `src/fdx.js`, `src/docx.js`, `src/plain-text.js` | Fountain, Final Draft, Word and text importers, same block model |
 | `bench/` | The accuracy benchmark: files, answer keys and the scorer |
-| `src/edit.js` | `retypeBlock`, `acceptBlock`, `deleteBlock`: manual corrections, recomputing everything that depends on them |
 | `tests/` | `run.js` (a tiny harness for Node 16+) and the `*.test.js` files |
 | `test-support/synthetic.js` | Builds synthetic screenplay pages and minimal PDFs for tests and fixtures |
 | `fixtures/` | Synthetic fixtures and the generator; `real/` for your own scripts |
-| `review-ui.js`, `review.css` | File reading for the app, and the debug view's block table |
-| `debug.js`, `debug.css` | Browser debug view embedded in Tests |
+| `read-file.js` | Reads a chosen file for the app, loading pdf.js or the scan reader when needed |
 | `cli.js`, `node-pdfjs.js` | Command-line debug view |
 
 pdf.js 4.10.38 (Apache-2.0) is vendored in `vendor/pdfjs-4.10.38/`, and tesseract.js 7.0.0
@@ -146,7 +126,7 @@ pdf.js 4.10.38 (Apache-2.0) is vendored in `vendor/pdfjs-4.10.38/`, and tesserac
 A page that's a picture is read on the device by `ocr.js`, which loads tesseract.js (about 7 MB)
 the first time it meets one. `src/ocr-words.js` then drops arrows, notes and watermarks, mends
 common misreadings and flags words the reader was unsure of. To take it out, delete those two
-files and the vendor folder, and stop passing `readScan` in `review-ui.js`.
+files and the vendor folder, and stop passing `readScan` in `read-file.js`.
 
 ## Known limitations
 

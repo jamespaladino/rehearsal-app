@@ -16,7 +16,6 @@ import { parsePlainText } from './plain-text.js';
 
 export { parseLayout, RULESETS, parseFountain, parseFdx, parseDocx, parsePlainText };
 export { toRehearsalScript, scriptTitle } from './convert.js';
-export { retypeBlock, acceptBlock, deleteBlock } from './edit.js';
 export { BLOCK_TYPES, FLAGS, REVIEW_THRESHOLD, guessMyCharacter } from './model.js';
 
 const starts = (data, ...bytes) => !!data && bytes.every((b, i) => data[i] === b);

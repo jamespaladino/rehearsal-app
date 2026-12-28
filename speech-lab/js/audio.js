@@ -1,17 +1,13 @@
-// Shared audio preprocessing. Every engine receives audio produced by this module,
-// whether it comes from the live microphone or a replayed take:
+// Audio preprocessing for the speech engines:
 //
 //   source (any rate, mono) -> Resampler (windowed-sinc low-pass + resample) -> 16 kHz Float32 [-1, 1]
 //   -> Chunker (fixed-size chunks, default 100 ms) -> adapter.feed(chunk)
-//
-// The live path and the take path use the same Resampler class with the same settings, so a
-// recorded take is bit-identical to what a live engine would have received.
 
 export const MODEL_RATE = 16000;
 
 // Streaming windowed-sinc resampler. Works for any input rate, including 16 kHz (which still
 // passes through the same low-pass so all inputs are treated alike).
-export class Resampler {
+class Resampler {
   constructor(inRate, outRate = MODEL_RATE, zeroCrossings = 16) {
     this.inRate = inRate;
     this.outRate = outRate;
@@ -110,19 +106,9 @@ class Tap extends AudioWorkletProcessor {
 registerProcessor('lab-tap', Tap);
 `;
 
-// Opens the microphone. onSamples(Float32Array at 16 kHz) is called as audio arrives.
-// Pass `stream` to use a MediaStream you already have (it is left running on stop()).
-// Returns { stop(): Promise<{ raw16k: Float32Array }>, nativeRate }.
-export async function openMicrophone({ voiceProcessing = true, onSamples, stream: given = null, record = true }) {
-  const stream = given || await navigator.mediaDevices.getUserMedia({
-    audio: {
-      channelCount: 1,
-      echoCancellation: voiceProcessing,
-      noiseSuppression: voiceProcessing,
-      autoGainControl: voiceProcessing,
-    },
-    video: false,
-  });
+// Taps a MediaStream, which is left running on stop(). onSamples(Float32Array at 16 kHz) is called
+// as audio arrives. Returns { stop() }.
+export async function openMicrophone({ stream, onSamples }) {
   const ctx = new AudioContext();
   const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
   await ctx.audioWorklet.addModule(url);
@@ -130,39 +116,21 @@ export async function openMicrophone({ voiceProcessing = true, onSamples, stream
   const source = ctx.createMediaStreamSource(stream);
   const tap = new AudioWorkletNode(ctx, 'lab-tap', { numberOfInputs: 1, numberOfOutputs: 0 });
   const resampler = new Resampler(ctx.sampleRate);
-  const recorded = [];
   tap.port.onmessage = (e) => {
     const out = resampler.process(e.data);
-    if (!out.length) return;
-    if (record) recorded.push(out);
-    onSamples(out);
+    if (out.length) onSamples(out);
   };
   source.connect(tap);
 
   return {
-    nativeRate: ctx.sampleRate,
     async stop() {
       tap.port.onmessage = null;
       source.disconnect();
-      if (!given) stream.getTracks().forEach((t) => t.stop());
       await ctx.close();
       const tail = resampler.flush();
       if (tail.length) onSamples(tail);
-      recorded.push(tail);
-      return { raw16k: concat(recorded) };
     },
   };
-}
-
-export function concat(parts) {
-  const total = parts.reduce((n, p) => n + p.length, 0);
-  const out = new Float32Array(total);
-  let o = 0;
-  for (const p of parts) {
-    out.set(p, o);
-    o += p.length;
-  }
-  return out;
 }
 
 // ---- WAV in/out --------------------------------------------------------------
@@ -212,24 +180,6 @@ export function parseWav(arrayBuffer) {
   throw new Error('WAV file has no audio data');
 }
 
-// Decodes any audio file to mono Float32 at its native rate (WAV parsed directly; other
-// formats via the browser decoder at 48 kHz).
-export async function decodeAudioFile(file) {
-  const buf = await file.arrayBuffer();
-  try {
-    return parseWav(buf);
-  } catch (e) {
-    const ctx = new OfflineAudioContext(1, 1, 48000);
-    const audio = await ctx.decodeAudioData(buf);
-    const mono = new Float32Array(audio.length);
-    for (let c = 0; c < audio.numberOfChannels; c++) {
-      const d = audio.getChannelData(c);
-      for (let i = 0; i < d.length; i++) mono[i] += d[i] / audio.numberOfChannels;
-    }
-    return { samples: mono, rate: audio.sampleRate };
-  }
-}
-
 // Encodes 16 kHz mono Float32 as a 16-bit PCM WAV Blob.
 export function encodeWav(samples, rate = MODEL_RATE) {
   const buf = new ArrayBuffer(44 + samples.length * 2);
@@ -253,43 +203,4 @@ export function encodeWav(samples, rate = MODEL_RATE) {
     v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
   }
   return new Blob([buf], { type: 'audio/wav' });
-}
-
-// Plays 16 kHz samples from `from` seconds. Returns a stop() function.
-export function playSamples(samples, from = 0, to = null, onEnded) {
-  const ctx = new AudioContext();
-  const buffer = ctx.createBuffer(1, samples.length, MODEL_RATE);
-  buffer.copyToChannel(samples, 0);
-  const src = ctx.createBufferSource();
-  src.buffer = buffer;
-  src.connect(ctx.destination);
-  const startedAt = ctx.currentTime;
-  const duration = to == null ? undefined : Math.max(0, to - from);
-  src.start(0, from, duration);
-  src.onended = () => {
-    ctx.close();
-    onEnded && onEnded();
-  };
-  return {
-    position: () => from + (ctx.currentTime - startedAt),
-    stop: () => {
-      try { src.stop(); } catch (e) { /* already stopped */ }
-    },
-  };
-}
-
-// Suggests where speech ends: the end of the last 20 ms frame whose RMS is within 30 dB of
-// the loudest frame. A starting point for annotation, not a ground truth.
-export function suggestSpeechEnd(samples, rate = MODEL_RATE) {
-  const frame = Math.round(rate * 0.02);
-  const rms = [];
-  for (let i = 0; i + frame <= samples.length; i += frame) {
-    let s = 0;
-    for (let j = i; j < i + frame; j++) s += samples[j] * samples[j];
-    rms.push(Math.sqrt(s / frame));
-  }
-  const peak = Math.max(...rms, 1e-9);
-  const threshold = peak * Math.pow(10, -30 / 20);
-  for (let i = rms.length - 1; i >= 0; i--) if (rms[i] >= threshold) return ((i + 1) * frame) / rate;
-  return samples.length / rate;
 }

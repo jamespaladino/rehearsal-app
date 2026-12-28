@@ -11,9 +11,9 @@ renderIcons();
 // Save appearance separately from scripts and recordings.
 const $=id=>document.getElementById(id);
 const shell=document.querySelector('.app-shell');
-// Sidebar: docked beside the page on wider screens; on mobile (under 768px, shadcn's
-// breakpoint) it's the script list, opened over the page from the bottom bar (#mobileNav).
-const mobileQuery=matchMedia('(max-width: 767px)');
+// Sidebar: docked beside the page on wider screens; on phones (under 768px, shadcn's
+// breakpoint, or a short touch screen when sideways) it's the script list, opened over the page from the bottom bar (#mobileNav).
+const mobileQuery=matchMedia('(max-width: 767px), (max-height: 500px) and (pointer: coarse)');
 function setSidebar(open){
   if(mobileQuery.matches){
     shell.classList.toggle('sidebar-mobile-open',open);
@@ -154,7 +154,7 @@ updateInstallStatus();
 // js/sync.js calls startApp() once the user is signed in (or right away when sync isn't set up),
 // so the last script is only restored after the account's latest copies have come down.
 let startApp;const appReady=new Promise(resolve=>{startApp=resolve});
-const req=indexedDB.open('rehearsal-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('scripts',{keyPath:'id'});req.onsuccess=async()=>{db=req.result;await appReady;try{const scripts=await getAll();const lastId=localStorage.getItem("rehearsal-last-opened");if(lastId==='tests'){await openTests();return}if(lastId==='settings'){await openSettings();return}const target=scripts.find(s=>s.id===lastId)||scripts[0];if(target)await openScript(target);else await library()}catch(e){console.error("Could not restore last script",e);await library()}finally{document.body.classList.remove('booting')}};req.onerror=()=>{document.body.classList.remove('booting');alert('Local storage unavailable. Try a modern browser.')};
+const req=indexedDB.open('rehearsal-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('scripts',{keyPath:'id'});req.onsuccess=async()=>{db=req.result;await appReady;try{const scripts=await getAll();const lastId=localStorage.getItem("rehearsal-last-opened");if(lastId==='settings'){await openSettings();return}const target=scripts.find(s=>s.id===lastId)||scripts[0];if(target)await openScript(target);else await library()}catch(e){console.error("Could not restore last script",e);await library()}finally{document.body.classList.remove('booting')}};req.onerror=()=>{document.body.classList.remove('booting');alert('Local storage unavailable. Try a modern browser.')};
 const store=(mode='readonly')=>db.transaction('scripts',mode).objectStore('scripts');const getAll=()=>new Promise((ok,no)=>{let r=store().getAll();r.onsuccess=()=>ok(r.result);r.onerror=no});
 // Saving stamps updatedAt only when the content changed (not when a script is just opened, which
 // updates lastUsed), so sync (js/sync.js) only sends real edits and the newest edit wins.
@@ -608,7 +608,7 @@ function restoreScriptEdit(from,to){
   if(!from.length)return;
   to.push(snapshotScriptEdit());
   Object.assign(script,from.pop());typingField=null;
-  $('title').value=script.title;$('scriptHeading').textContent=script.title;
+  
   updateScriptHeader();render();queueSave(true);
   if(restoreMobileFocus)$('turns').querySelector(MOBILE_BLOCK_FIELDS)?.focus();
 }
@@ -1004,7 +1004,7 @@ $('titleDropdown').onclick=e=>e.stopPropagation();
 $('quickRenameCancel').onclick=closeTitleDropdown;
 async function renameOpenScript(title){
   if(script.title!==title)rememberScriptEdit();
-  script.title=title;$('title').value=title;$('scriptHeading').textContent=title;
+  script.title=title;
   await flushSave();updateScriptHeader();
 }
 $('titleDropdown').onsubmit=async e=>{
@@ -1043,7 +1043,6 @@ async function returnToLibrary(){
   $('playButton').classList.add('hidden');closePlayPane();$('editor').classList.add('hidden');
   showView(null);updateScriptHeader();await library();
 }
-$('back').onclick=returnToLibrary;
 // iOS can't play a recording straight from IndexedDB through a blob URL (the <audio> element
 // fails without an error), though its bytes still read fine. Copy each take into memory once
 // when a script opens so playback uses an in-memory blob instead.
@@ -1077,114 +1076,15 @@ function showScript(s){
   showView(null);$('playButton').classList.remove('hidden');
   script=s;script.lastUsed=Date.now();queueSave(true);
   try{localStorage.setItem('rehearsal-last-opened',s.id)}catch(e){}
-  $('title').value=s.title;updateScriptHeader();$('editor').classList.remove('hidden');
-  enterMode('record');render();
+  updateScriptHeader();$('editor').classList.remove('hidden');
+  setMode('record');render();
 }
-// Pages above the library (Tests, Settings) open in the main area the same way a script opens:
+// Pages above the library (Settings) open in the main area the same way a script opens:
 // the current script closes, the sidebar row is selected, and it's remembered as last opened.
 const PAGES={
-  tests:{view:'testsView',row:'openTests',title:'Tests'},
   settings:{view:'settingsView',row:'openSettings',title:'Settings'},
 };
 let currentPage=null;
-const testTabs=[...$('testsTabs').querySelectorAll('[role="tab"]')];
-let activeTestTab=testTabs[0];
-function mountTestFrame(frame){
-  const template=$(frame.dataset.testTemplate);
-  const base=el('base');base.href=new URL(template.dataset.base,document.baseURI).href;
-  const styles=['../css/tokens.css','../css/base.css','../css/shadcn.css',...template.dataset.styles.split(' ')];
-  const theme=document.documentElement.dataset.theme;
-  const debug=frame===$('testsFrame')&&new URLSearchParams(location.search).has('debug');
-  frame.srcdoc=`<!doctype html>
-    <html lang="en" data-theme="${theme}"${debug?' data-debug':''}>
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1">
-      ${el('title',frame.title).outerHTML}
-      ${base.outerHTML}
-      ${styles.map(path=>`<link rel="stylesheet" href="${path}">`).join('')}
-      <script src="../vendor/lucide/lucide.min.js" defer></script>
-      <script src="../js/icons.js" defer></script>
-      <script type="module" src="${template.dataset.script}"></script>
-    </head>
-    <body>${template.innerHTML}</body>
-    </html>`;
-}
-function positionAudioTestDialog(){
-  const frame=$('testsFrame');
-  if(!frame.hasAttribute('srcdoc')||!frame.getClientRects().length)return;
-  const bounds=frame.getBoundingClientRect();
-  const viewport=window.visualViewport;
-  const top=Math.max(bounds.top,$('testsTabs').getBoundingClientRect().bottom,viewport?.offsetTop??0);
-  const bottom=Math.min(bounds.bottom,viewport?viewport.offsetTop+viewport.height:innerHeight);
-  const root=frame.contentDocument?.documentElement;
-  root?.style.setProperty('--test-visible-top',Math.max(0,top-bounds.top)+'px');
-  root?.style.setProperty('--test-visible-height',Math.max(0,bottom-top)+'px');
-}
-for(const frame of $('testsView').querySelectorAll('iframe[data-test-template]')){
-  let observer;
-  frame.addEventListener('load',()=>{
-    observer?.disconnect();
-    const main=frame.contentDocument?.querySelector('main');
-    if(!main)return;
-    const fit=()=>{
-      const height=Math.ceil(main.getBoundingClientRect().bottom+frame.contentWindow.scrollY);
-      if(height>0)frame.style.height=height+'px';
-      if(frame===$('testsFrame'))positionAudioTestDialog();
-    };
-    observer=new ResizeObserver(fit);
-    observer.observe(main);
-    fit();
-  });
-}
-window.addEventListener('scroll',positionAudioTestDialog,{passive:true});
-window.addEventListener('resize',positionAudioTestDialog);
-window.visualViewport?.addEventListener('resize',positionAudioTestDialog);
-window.visualViewport?.addEventListener('scroll',positionAudioTestDialog);
-function selectTestTab(selected){
-  const changed=activeTestTab!==selected;
-  activeTestTab=selected;
-  for(const tab of testTabs){
-    const on=tab===selected;
-    tab.setAttribute('aria-selected',String(on));
-    tab.tabIndex=on?0:-1;
-    $(tab.getAttribute('aria-controls')).classList.toggle('hidden',!on);
-  }
-  const panel=$(selected.getAttribute('aria-controls'));
-  const frame=panel.querySelector('iframe');
-  const needsServer=$('testsNeedsServer');
-  const fromDisk=location.protocol==='file:';
-  needsServer.classList.toggle('hidden',!(frame&&fromDisk));
-  if(!frame){
-    document.dispatchEvent(new Event('storage-diagnostics-open'));
-  }else if(fromDisk){
-    frame.classList.add('hidden');
-    panel.append(needsServer);
-  }else if(!frame.hasAttribute('srcdoc')){
-    // Keep the frame mounted after its first use so switching tabs preserves test state.
-    mountTestFrame(frame);
-  }
-  // Phones scroll the main area, not the page (see updateAppViewport).
-  if(changed)(mobileQuery.matches?$('editor').parentElement:window).scrollTo({top:0,behavior:'instant'});
-  if(frame===$('testsFrame'))positionAudioTestDialog();
-}
-for(const tab of testTabs)tab.onclick=()=>selectTestTab(tab);
-$('testsTabs').onkeydown=e=>{
-  const index=testTabs.indexOf(e.target);
-  if(index<0)return;
-  let next;
-  switch(e.key){
-    case 'ArrowLeft':next=(index-1+testTabs.length)%testTabs.length;break;
-    case 'ArrowRight':next=(index+1)%testTabs.length;break;
-    case 'Home':next=0;break;
-    case 'End':next=testTabs.length-1;break;
-    default:return;
-  }
-  e.preventDefault();selectTestTab(testTabs[next]);testTabs[next].focus();
-};
-window.addEventListener('message',e=>{
-  if(db&&e.origin===location.origin&&e.source===$('importTestsFrame').contentWindow&&e.data==='test-script-saved')library();
-});
 function showView(name){
   finishReorder();
   currentPage=name;
@@ -1198,19 +1098,17 @@ function showView(name){
   $('topViewTitle').classList.toggle('hidden',!name);
   if(name)$('topViewTitle').textContent=PAGES[name].title;
   syncMobileNavCurrent();
-  if(name==='tests')selectTestTab(activeTestTab);
 }
 async function openPage(name){
-  // Tests uses its own microphone, so the app's is released. Settings leaves a connected
-  // microphone on, so its status and Release button show it (a recording in progress still ends).
-  closeMenu();closeMobileSidebar();await finishScript();stop();
-  if(name==='settings'){if(recorder&&recorder.state!=='inactive')recorder.stop()}else releaseMicrophone();
+  // A connected microphone stays on, so its status and Release button show it (a recording in
+  // progress still ends).
+  if(recorder&&recorder.state!=='inactive')recorder.stop();
   script=null;$('playButton').classList.add('hidden');closePlayPane();$('editor').classList.add('hidden');
   updateScriptHeader();showView(name);
   try{localStorage.setItem('rehearsal-last-opened',name)}catch(e){}
   await library();
 }
-const openTests=()=>openPage('tests'),openSettings=()=>{updateStorageStatus();return openPage('settings')};
+const openSettings=()=>{updateStorageStatus();return openPage('settings')};
 // Settings > Storage > Clear storage: deletes every script and recording after a confirmation.
 // Preferences (theme, font size, collapsed sections) stay.
 $('clearStorage').onclick=async()=>{let count=0;try{count=(await getAll()).length}catch(e){}if(!count){$('storageStatus').textContent='There are no scripts or recordings to clear.';return}openModal('clearStorage',{count})};
@@ -1219,23 +1117,23 @@ async function clearStorage(){
   try{
     clearTimeout(saveTimer);await saveChain;
     await new Promise((ok,no)=>{const r=store('readwrite').clear();r.onsuccess=ok;r.onerror=()=>no(r.error)});
-    try{const last=localStorage.getItem('rehearsal-last-opened');if(last&&last!=='settings'&&last!=='tests')localStorage.removeItem('rehearsal-last-opened')}catch(e){}
+    try{const last=localStorage.getItem('rehearsal-last-opened');if(last&&last!=='settings')localStorage.removeItem('rehearsal-last-opened')}catch(e){}
     closeModal();await library();updateStorageStatus();
     window.RehearsalSync?.restore(); // signed in: bring the account's copies back down
   }catch(err){$('modalMessage').textContent='Could not clear storage: '+(err?.message||'unknown error')}
   finally{btn.disabled=false}
 }
-$('openTests').onclick=$('settingsOpenTests').onclick=openTests;$('openSettings').onclick=openSettings;
+$('openSettings').onclick=openSettings;
 
 // ---- Import flow ----------------------------------------------------------
 // Import in the sidebar opens the file picker. Choosing a file opens the import pane, which asks one
 // question: who are you playing? Picking a character saves the script and opens it. Anything the
 // importer was unsure of is highlighted in the editor (turn.check), where it can be fixed. The
 // importer is script-import/ (ES modules, loaded on first use).
-let importUi=null,importBusy=false,importRead=null;
-async function loadImportUi(){
-  if(!importUi)importUi=await import(new URL('script-import/review-ui.js',document.baseURI).href);
-  return importUi;
+let importer=null,importBusy=false,importRead=null;
+async function loadImporter(){
+  if(!importer)importer=await import(new URL('script-import/read-file.js',document.baseURI).href);
+  return importer;
 }
 $('openImport').onclick=()=>{
   closeMobileSidebar();
@@ -1252,9 +1150,9 @@ async function startImport(file){
   if(importRead!==read)return;
   openImportPane(file.name);
   try{
-    const ui=await loadImportUi();
+    const reader=await loadImporter();
     if(importRead!==read)return;
-    const result=await ui.readScriptFile(file,{onProgress:(page,pages)=>{if(importRead===read)$('importStatus').textContent=`Reading page ${page} of ${pages}…`}});
+    const result=await reader.readScriptFile(file,{onProgress:(page,pages)=>{if(importRead===read)$('importStatus').textContent=`Reading page ${page} of ${pages}…`}});
     if(importRead!==read)return;
     if(!result.characters.length)throw new Error(result.warnings[0]||'There’s no text in it.');
     $('importWarnings').replaceChildren(...result.warnings.map(w=>{const a=el('div');a.className='alert import-warning';a.setAttribute('role','alert');const d=el('div',w);d.className='alert-description';a.append(d);return a}));
@@ -1263,7 +1161,7 @@ async function startImport(file){
       const name=el('span',c.name);name.className='truncate';
       const lines=el('span',c.speeches===1?'1 line':`${c.speeches} lines`);lines.className='muted';
       b.append(name,lines);
-      b.onclick=()=>finishImport(ui.toRehearsalScript(result,{title:ui.scriptTitle(result,file.name),meCharacter:c.name}));
+      b.onclick=()=>finishImport(reader.toRehearsalScript(result,{title:reader.scriptTitle(result,file.name),meCharacter:c.name}));
       return b;
     }));
     $('importReadState').classList.add('hidden');$('importContent').classList.remove('hidden');
@@ -1310,9 +1208,6 @@ $('turns').addEventListener('focusin',e=>{
   const div=e.target.closest('.turn'),t=renderedBlocks.get(div)?.turn;
   if(t?.check){delete t.check;div.classList.remove('needs-check');queueSave()}
 });
-function showHome(){stop();$('scriptHeading').textContent=script.title||'Untitled script';$('scriptHome').classList.remove('hidden');$('workspace').classList.add('hidden')}
-function enterMode(m){$('scriptHome').classList.add('hidden');$('workspace').classList.remove('hidden');setMode(m)}
-$('home').onclick=()=>{script.title=$('title').value.trim()||'Untitled script';showHome()};$('enterRecord').onclick=()=>enterMode('record');$('enterPlay').onclick=()=>enterMode('play');
 // Play mode is a full-page pane over the editor; record mode is the editor itself.
 function setMode(m){if(m==='play')openPlayPane();else closePlayPane()}
 function openPlayPane(){
@@ -1570,7 +1465,7 @@ const keyboardFieldSelector='input:not([type=checkbox], [type=radio], [type=rang
 const screenHeight=()=>document.documentElement.clientHeight;
 const keyboardOpen=()=>!!window.visualViewport&&screenHeight()-window.visualViewport.height>120;
 // Height of the keyboard (with Safari's bar above it) the last time it was open; until then, a
-// typical portrait phone keyboard.
+// typical phone keyboard.
 let keyboardHeight=0;
 const expectedKeyboardHeight=()=>keyboardHeight||screenHeight()*.46;
 function updateAppViewport(){
@@ -1599,6 +1494,8 @@ window.addEventListener('resize',updateAppViewport);
 window.addEventListener('scroll',updateAppViewport,{passive:true});
 window.addEventListener('pageshow',updateAppViewport);
 mobileQuery.addEventListener('change',updateAppViewport);
+// A keyboard measured upright is the wrong height sideways.
+matchMedia('(orientation: portrait)').addEventListener('change',()=>{keyboardHeight=0});
 updateAppViewport();
 
 // ---- Phones: the main menu along the bottom --------------------------------------------------
@@ -1607,7 +1504,6 @@ function syncMobileNavVisible(){$('mobileNav').classList.toggle('hidden',!!mobil
 function syncMobileNavCurrent(){
   const listOpen=shell.classList.contains('sidebar-mobile-open');
   $('navScripts').setAttribute('aria-expanded',String(listOpen));
-  // Tests is opened from Settings on phones, so both pages belong to Settings.
   const current=listOpen||!currentPage?'navScripts':'navSettings';
   for(const item of $('mobileNav').children){
     if(item.id===current)item.setAttribute('aria-current','true');else item.removeAttribute('aria-current');
@@ -1679,7 +1575,7 @@ function syncMobileEditBar(){
     mobileEditBar.contains(active)&&mobileEditorField?.isConnected?mobileEditorField:null;
   const block=field?.closest('.turn');
   const visible=!!(mobileQuery.matches&&script&&!$('editor').classList.contains('hidden')&&
-    !$('workspace').classList.contains('hidden')&&(block||!script.turns.length)&&
+    (block||!script.turns.length)&&
     $('playPane').classList.contains('hidden')&&$('importPane').classList.contains('hidden'));
   if(openBlockMenu?.mobile&&(!visible||block!==openBlockMenu.origin))closeBlockMenu();
   mobileEditorField=visible?field:null;

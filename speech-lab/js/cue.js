@@ -8,7 +8,7 @@ const NUMBER_WORDS = {
 
 // Lowercase, fold curly quotes, drop apostrophes ("don't" -> "dont"), turn other
 // punctuation into spaces, spell out 0-12 (engines emit words, scripts often use digits).
-export function normalize(text) {
+function normalize(text) {
   return String(text || '')
     .toLowerCase()
     .replace(/[‘’ʼ`']/g, '')
@@ -28,7 +28,7 @@ export function autoCue(dialogue, n = 5) {
   return tokenize(dialogue).slice(-n).join(' ');
 }
 
-export function levenshtein(a, b) {
+function levenshtein(a, b) {
   const m = a.length;
   const n = b.length;
   if (!m) return n;
@@ -100,53 +100,6 @@ export class TranscriptState {
   get text() {
     return [...this.finals, this.partial].filter(Boolean).join(' ');
   }
-  get finalText() {
-    return this.finals.join(' ');
-  }
-}
-
-// Replays result events (each with a time `t` in seconds on the audio timeline) and returns
-// the first time each matching mode fired. This is the same logic the live view runs, applied
-// after the fact so thresholds can change without re-running recognition.
-export function detectCue(events, cue, { threshold }) {
-  const cueTokens = tokenize(cue);
-  const state = new TranscriptState();
-  const out = { exact: null, fuzzy: null };
-  for (const ev of events) {
-    state.apply(ev);
-    const heard = tokenize(state.text);
-    if (!out.exact) {
-      const r = findCue(heard, cueTokens, { mode: 'exact' });
-      if (r.matched) out.exact = { t: ev.t, score: 1, text: heard.slice(r.start, r.end).join(' ') };
-    }
-    if (!out.fuzzy) {
-      const r = findCue(heard, cueTokens, { mode: 'fuzzy', threshold });
-      if (r.matched) out.fuzzy = { t: ev.t, score: r.score, text: heard.slice(r.start, r.end).join(' ') };
-    }
-    if (out.exact && out.fuzzy) break;
-  }
-  return out;
-}
-
-// Classifies a detection against the annotated cue end.
-//   premature: fired more than `prematureTolerance` s before the cue ended.
-//   missed:    never fired, or fired more than `maxLatency` s after the cue ended.
-//   hit:       otherwise; latency = detection time - cue end.
-export function classify(detection, cueEnd, { prematureTolerance, maxLatency }) {
-  if (!detection) return { status: 'missed', latency: null, reason: 'never detected' };
-  if (cueEnd == null) return { status: 'unannotated', latency: null, t: detection.t };
-  const latency = detection.t - cueEnd;
-  if (latency < -prematureTolerance) return { status: 'premature', latency, t: detection.t };
-  if (latency > maxLatency) return { status: 'missed', latency, t: detection.t, reason: 'too late' };
-  return { status: 'hit', latency, t: detection.t };
-}
-
-// Word error rate of a hypothesis against the expected dialogue (same normalisation).
-export function wordErrorRate(reference, hypothesis) {
-  const ref = tokenize(reference);
-  const hyp = tokenize(hypothesis);
-  if (!ref.length) return hyp.length ? 1 : 0;
-  return levenshtein(ref, hyp) / ref.length;
 }
 
 // ---- Listening for a known line ----------------------------------------------

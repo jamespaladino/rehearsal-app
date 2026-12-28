@@ -341,7 +341,7 @@
 }
 
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .screenplay .margin-tools,
   .header-right > .script-history {
     display: none;

@@ -1,5 +1,5 @@
 import { test, assert } from './harness.js';
-import { parseCue, isSceneHeading, splitSceneNumber, isTransitionText, isBeat, isMore, isContd, isPageNumber, isSceneNumber, isAllCaps } from '../src/text.js';
+import { parseCue, isSceneHeading, splitSceneNumber, isTransitionText, isMore, isContd, isPageNumber, isSceneNumber, isAllCaps } from '../src/text.js';
 
 test('parseCue strips extensions into metadata', () => {
   assert.deepStrictEqual(parseCue("ANNA (V.O.) (CONT'D)"), { name: 'ANNA', extensions: ['V.O.', "CONT'D"], dual: false });
@@ -28,9 +28,7 @@ test('transitions', () => {
   for (const t of ['Cut to the chase:', 'ANNA', 'HE WALKS TO THE DOOR']) assert.ok(!isTransitionText(t), t);
 });
 
-test('beats, (MORE) and CONT\'D variants', () => {
-  for (const b of ['(beat)', '( Beat )', '(a beat)', '(long beat)']) assert.ok(isBeat(b), b);
-  assert.ok(!isBeat('(beats him to it)'));
+test('(MORE) and CONT\'D variants', () => {
   assert.ok(isMore('(MORE)') && isMore('(more)'));
   for (const c of ["CONT'D", 'CONT’D', 'CONTD', 'CONT.', 'CONTINUING', "cont'd"]) assert.ok(isContd(c), c);
 });

@@ -8,7 +8,7 @@
 //
 // Messages in:  {type:'load', runtimeBase, modelBase, files:{encoder,decoder,joiner,tokens}}
 //               {type:'reset'} {type:'audio', samples:Float32Array} {type:'flush', id}
-// Messages out: {type:'progress', loaded, total, stage} {type:'ready', modelBytes}
+// Messages out: {type:'progress', loaded, total, stage} {type:'ready'}
 //               {type:'partial'|'final', text} {type:'flushed', id} {type:'error', error}
 
 /* global importScripts, createOnlineRecognizer */
@@ -118,7 +118,7 @@ async function load({ runtimeBase, modelBase, files, debug }) {
   });
   if (!recognizer.handle) throw new Error('sherpa-onnx could not create the recognizer (check the model files and the browser console)');
   stream = recognizer.createStream();
-  self.postMessage({ type: 'ready', modelBytes: total });
+  self.postMessage({ type: 'ready' });
 }
 
 function reset() {

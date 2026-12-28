@@ -136,14 +136,11 @@
     await loadRecordingsIntoMemory(s);
     s.lastUsed = script.lastUsed;
     script = s;
-    $('title').value = s.title || '';
     updateScriptHeader();
-    if (!$('workspace').classList.contains('hidden')) render();
+    render();
     if (playPaneOpen()) {
       const all = scenes();
       selectScene(all.find((scene) => scene.start === sceneRange.start) || all[0]);
-    } else if (!$('scriptHome').classList.contains('hidden')) {
-      $('scriptHeading').textContent = s.title || 'Untitled script';
     }
   }
 

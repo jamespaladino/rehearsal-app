@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download and verify the pinned speech runtimes and models for the Speech Recognition Lab.
+"""Download and verify the pinned speech runtimes and models for play mode.
 
 Usage (from the repository root or anywhere):
 
@@ -29,7 +29,6 @@ LAB = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(LAB, ".cache")
 VENDOR = os.path.join(LAB, "vendor")
 MODELS = os.path.join(LAB, "models")
-SAMPLES = os.path.join(LAB, "samples")
 
 
 def sha256_file(path):
@@ -230,37 +229,18 @@ def setup_vosk(pins, verify_only):
     return setup_vosk_words(md, dest, verify_only)
 
 
-def setup_samples(pins, verify_only):
-    print("Sample audio")
-    for name, s in pins.get("samples", {}).get("files", {}).items():
-        dest = os.path.join(SAMPLES, name)
-        if installed_ok(dest, s["sha256"]):
-            print(f"  ok       samples/{name}")
-            continue
-        if verify_only:
-            return False
-        path = fetch(s["url"], s["sha256"], name=f"sample--{name}")
-        os.makedirs(SAMPLES, exist_ok=True)
-        shutil.copyfile(path, dest)
-        print(f"  ok       samples/{name}")
-    return True
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--verify", action="store_true", help="only verify installed files")
-    ap.add_argument("--no-samples", action="store_true", help="skip the optional sample WAV")
     args = ap.parse_args()
     with open(os.path.join(LAB, "pins.json")) as f:
         pins = json.load(f)
     ok = setup_sherpa(pins["sherpa"], args.verify)
     ok = setup_vosk(pins["vosk"], args.verify) and ok
-    if not args.no_samples:
-        ok = setup_samples(pins, args.verify) and ok
     if not ok:
         sys.exit("Some files are missing or do not match pins.json. Run without --verify to install.")
     print("\nDone. Start the local server:  python3 speech-lab/serve.py")
-    print("then open http://localhost:8000/ and choose Tests in the sidebar.")
+    print("then open http://localhost:8000/")
 
 
 if __name__ == "__main__":

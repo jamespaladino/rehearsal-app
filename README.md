@@ -25,17 +25,7 @@ Voice detection decides when you've finished a line. Set the default in **Settin
 
 **Auto-trim recordings** (Settings → Audio, on by default) skips silence at the start and end of reader recordings during rehearsal.
 
-The engines are loaded on demand from `speech-lab/js/rehearsal-engine.js`, the same code the Tests lab benchmarks.
-
-## Tests
-
-**Tests**, at the top of the sidebar, has three tabs.
-
-- **Storage** checks whether a test recording survives closing and reopening the same browser or Home Screen app. It reports the sample, a local storage marker, and the count and size of saved reader recordings. The sample stays on the device in a separate IndexedDB database.
-- **Audio** opens the Speech Recognition Lab (`speech-lab/`) to benchmark offline speech engines for cue detection. It needs the one-time `python3 speech-lab/setup.py`. See `speech-lab/README.md`.
-- **Import** opens the script import test view, which shows the parsed blocks and confidence scores for any file Import accepts.
-
-Audio and Import need the local server. Run `python3 speech-lab/serve.py` and open `http://localhost:8000/`. The local server disables caching so the browser loads the latest edits.
+The engines are loaded on demand from `speech-lab/js/rehearsal-engine.js`. `speech-lab/muffled-bench/` measures how well they catch lines; see [speech-lab/README.md](speech-lab/README.md).
 
 ## Script import
 
@@ -43,17 +33,17 @@ Audio and Import need the local server. Run `python3 speech-lab/serve.py` and op
 (scene heading, action, character, parenthetical, dialogue, transition), entirely on the device.
 It reads screenplays, audition sides, sitcom scripts, stage plays and transcripts. Choose **Import**
 at the top of the sidebar, pick a file, and pick who you're playing: the script opens. Anything the
-importer was unsure of is highlighted; tapping into it or choosing its type clears the highlight. It needs a local server like Tests
-(`python3 speech-lab/serve.py`). The browser debug view is under **Tests → Import**. Tests:
+importer was unsure of is highlighted; tapping into it or choosing its type clears the highlight. It needs a local
+server: run `python3 speech-lab/serve.py` and open `http://localhost:8000/`. Tests:
 `node script-import/tests/run.js`. Details and known limitations: [script-import/README.md](script-import/README.md).
 
 ## Main menu on phones
 
-Under 768px a bottom bar replaces the sidebar's buttons: **Scripts** (the script list), **Add** (**New script** and **Import**), **Search** and **Settings**. **Tests** is at the end of Settings. The bar hides while the keyboard is open or a block is being edited.
+Under 768px, or on a phone turned sideways, a bottom bar replaces the sidebar's buttons: **Scripts** (the script list), **Add** (**New script** and **Import**), **Search** and **Settings**. The bar hides while the keyboard is open or a block is being edited.
 
 ## Settings
 
-**Settings** sits under Tests at the top of the sidebar. Choices are saved in this browser (`localStorage`).
+**Settings** is at the top of the sidebar. Choices are saved in this browser (`localStorage`).
 
 - **General**
   - **Theme:** a dropdown with System, Light or Dark. System follows the device and updates when it changes.

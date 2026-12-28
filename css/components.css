@@ -42,7 +42,7 @@
   margin: 0 0 8px;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   /* Anchor the title popover to the header so it fits beside a short title on small screens. */
   .title-dropdown-wrap {
     position: static;
@@ -136,7 +136,7 @@
   display: none;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .play-sidebar {
     position: absolute;
     top: 0;
@@ -362,7 +362,7 @@
 }
 
 /* Phones: icon only, so the status line keeps its room (the label is in the tooltip and aria-label). */
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
   .play-detection-label {
     display: none;
   }
