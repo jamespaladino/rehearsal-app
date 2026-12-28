@@ -342,6 +342,12 @@
 
 
 @media (max-width: 767px) {
+  /* The header already leaves space above the script. */
+  .screenplay {
+    margin-top: 0;
+    padding-top: 8px;
+  }
+
   .screenplay .margin-tools,
   .header-right > .script-history {
     display: none;
