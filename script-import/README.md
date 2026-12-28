@@ -28,7 +28,7 @@ It also scores anything in `fixtures/real/` that has an answer key (`my-script.j
 **In the app:** run `python3 speech-lab/serve.py` from the repository root, open
 <http://localhost:8000/>, choose **Import** in the sidebar and pick a file. The pane asks who you're
 playing, and picking a name saves the script and opens it. Blocks that need review arrive with
-`turn.check`, which the editor highlights until the block is edited or its type is chosen.
+`turn.check`, which the editor highlights until someone taps into the block or chooses its type.
 
 Open <http://localhost:8000/> and choose **Tests → Import** for the browser debug view.
 

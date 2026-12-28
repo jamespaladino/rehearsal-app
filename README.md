@@ -43,7 +43,7 @@ Audio and Import need the local server. Run `python3 speech-lab/serve.py` and op
 (scene heading, action, character, parenthetical, dialogue, transition), entirely on the device.
 It reads screenplays, audition sides, sitcom scripts, stage plays and transcripts. Choose **Import**
 at the top of the sidebar, pick a file, and pick who you're playing: the script opens. Anything the
-importer was unsure of is highlighted; editing it or choosing its type clears the highlight. It needs a local server like Tests
+importer was unsure of is highlighted; tapping into it or choosing its type clears the highlight. It needs a local server like Tests
 (`python3 speech-lab/serve.py`). The browser debug view is under **Tests → Import**. Tests:
 `node script-import/tests/run.js`. Details and known limitations: [script-import/README.md](script-import/README.md).
 

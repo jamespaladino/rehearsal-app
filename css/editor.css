@@ -353,7 +353,7 @@
   }
 }
 
-/* A block the importer was unsure of. Editing it, or choosing its type, clears the highlight. */
+/* A block the importer was unsure of. Tapping into it, or choosing its type, clears the highlight. */
 .screenplay .turn.needs-check {
   margin-inline: -8px;
   padding-inline: 8px;

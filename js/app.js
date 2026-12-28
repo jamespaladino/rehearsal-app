@@ -1301,8 +1301,9 @@ async function finishImport(s){
   finally{importBusy=false}
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!modalAction&&!$('importPane').classList.contains('hidden')){e.preventDefault();closeImportPane()}});
-// Editing a highlighted block, or choosing its type (even the same one), settles it.
-$('turns').addEventListener('input',e=>{
+// Tapping into a highlighted block settles it: it's been looked at. So does choosing its type.
+$('turns').addEventListener('focusin',e=>{
+  if(!e.target.matches(keyboardFieldSelector))return;
   const div=e.target.closest('.turn'),t=renderedBlocks.get(div)?.turn;
   if(t?.check){delete t.check;div.classList.remove('needs-check');queueSave()}
 });
