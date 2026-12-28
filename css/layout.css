@@ -415,7 +415,6 @@
 
 .mobile-nav,
 .scripts-title,
-.scripts-add,
 .settings-tests {
   display: none;
 }
@@ -457,7 +456,7 @@
     right: 0;
     bottom: 0;
     left: 0;
-    z-index: 48;
+    z-index: 51; /* above the Scripts page (50), so the Add menu shows over it */
     display: flex;
     box-sizing: border-box;
     height: var(--mobile-nav-height);
@@ -485,6 +484,20 @@
     white-space: nowrap;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-nav-add {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .mobile-nav-add > .dropdown-menu {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: calc(50% - var(--dropdown-min-width) / 2);
+    width: var(--dropdown-min-width);
   }
 
   .mobile-nav-item .lucide {
@@ -516,12 +529,7 @@
     line-height: 32px;
   }
 
-  .scripts-add {
-    --foreground: var(--sidebar-item-foreground);
-    display: block;
-  }
-
-  /* On the Scripts page these are in the bottom menu or the add menu. */
+  /* On the Scripts page these are in the bottom menu. */
   #openSidebar,
   .sidebar-brand,
   .sidebar-buttons,

@@ -77,15 +77,8 @@
     <aside id="sidebar" class="sidebar">
       <div class="sidebar-top">
         <strong class="sidebar-brand" role="img" aria-label="Wildline"><span class="brand-mark"></span></strong>
-        <!-- Phones: the sidebar is the Scripts page, with its own title and add menu. -->
+        <!-- Phones: the sidebar is the Scripts page, with its own title. -->
         <h1 class="scripts-title">Scripts</h1>
-        <div class="scripts-add">
-          <button id="addScriptToggle" class="btn btn-ghost btn-icon-lg" type="button" aria-label="Add script" aria-haspopup="true" aria-expanded="false" data-tooltip="Add script"><i data-lucide="plus"></i></button>
-          <div id="addScriptMenu" class="dropdown-menu script-menu hidden">
-            <button id="addNewScript" type="button" class="dropdown-menu-item"><i data-lucide="pen-line"></i>New script</button>
-            <button id="addImport" type="button" class="dropdown-menu-item"><i data-lucide="arrow-down-to-line"></i>Import</button>
-          </div>
-        </div>
         <div class="sidebar-buttons">
           <button id="toggleScriptSearch" class="btn btn-ghost btn-icon-lg" type="button" aria-label="Search scripts" aria-haspopup="dialog" aria-expanded="false" aria-controls="scriptSearchDialog" data-tooltip="Search"><i data-lucide="search"></i></button>
           <button id="collapseSidebar" class="btn btn-ghost btn-icon-lg" type="button" aria-label="Close sidebar" data-tooltip="Close sidebar"><i data-lucide="panel-left"></i></button>
@@ -345,6 +338,13 @@
     <!-- Main menu on phones, in place of the sidebar's buttons. Scripts opens the sidebar as a page. -->
     <nav id="mobileNav" class="mobile-nav" aria-label="Main">
       <button id="navScripts" class="mobile-nav-item" type="button" aria-expanded="false" aria-controls="sidebar"><i data-lucide="scroll-text"></i>Scripts</button>
+      <div class="mobile-nav-add">
+        <button id="navAdd" class="mobile-nav-item" type="button" aria-haspopup="true" aria-expanded="false"><i data-lucide="plus"></i>Add</button>
+        <div class="dropdown-menu hidden">
+          <button id="addNewScript" type="button" class="dropdown-menu-item"><i data-lucide="pen-line"></i>New script</button>
+          <button id="addImport" type="button" class="dropdown-menu-item"><i data-lucide="arrow-down-to-line"></i>Import</button>
+        </div>
+      </div>
       <button id="navSearch" class="mobile-nav-item" type="button" aria-haspopup="dialog"><i data-lucide="search"></i>Search</button>
       <button id="navSettings" class="mobile-nav-item" type="button"><i data-lucide="settings"></i>Settings</button>
     </nav>

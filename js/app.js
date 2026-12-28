@@ -678,18 +678,19 @@ document.addEventListener('click',()=>closeMenu());
 // window resizes (phones resize when the address bar or keyboard appears).
 function placeMenu(menu,trigger){
   const t=trigger.getBoundingClientRect(),h=menu.offsetHeight,gap=4,margin=8;
+  const floor=$('sidebar').getBoundingClientRect().bottom; // on phones, the top of the bottom bar
   const below=t.bottom+gap,above=t.top-gap-h;
-  menu.style.top=(below+h>innerHeight-margin&&above>=margin?above:below)+'px';
+  menu.style.top=(below+h>floor-margin&&above>=margin?above:below)+'px';
   menu.style.right=Math.max(margin,innerWidth-t.right)+'px';
 }
-function bindSidebarMenu(toggle,menu){
+function bindMenu(toggle,menu){
   menu.onclick=e=>e.stopPropagation();
   toggle.onclick=e=>{
     e.stopPropagation();
     const wasOpen=!menu.classList.contains('hidden');
     closeMenu();
     if(wasOpen)return;
-    menu.classList.remove('hidden');placeMenu(menu,toggle);toggle.setAttribute('aria-expanded','true');activeMenu=menu;
+    menu.classList.remove('hidden');if(menu.closest('.sidebar'))placeMenu(menu,toggle);toggle.setAttribute('aria-expanded','true');activeMenu=menu;
   };
 }
 $('libraryPanel').addEventListener('scroll',()=>closeMenu());
@@ -759,7 +760,7 @@ function scriptRow(s,reorderable=false){
     dropdownItem('Rename',()=>{closeMenu();openModal('rename',s)},undefined,'pen'));
   if(reorderable)item.dataset.pinnedScriptId=s.id;
   menu.append(dropdownSeparator(),dropdownItem('Delete',()=>{closeMenu();openModal('delete',s)},'destructive','trash'));
-  bindSidebarMenu(toggle,menu);
+  bindMenu(toggle,menu);
   item.append(open,toggle,menu);
   return item;
 }
@@ -1630,7 +1631,7 @@ $('navScripts').onclick=async()=>{
   if(!(await getAll()).length){await returnToLibrary();return}
   setSidebar(true);
 };
-bindSidebarMenu($('addScriptToggle'),$('addScriptMenu'));
+bindMenu($('navAdd'),$('navAdd').nextElementSibling);
 $('addNewScript').onclick=()=>{closeMenu();newScript()};
 $('addImport').onclick=()=>{closeMenu();$('openImport').click()};
 $('navSearch').onclick=openScriptSearch;

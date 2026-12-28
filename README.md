@@ -49,7 +49,7 @@ them. **Import** creates the script and opens it; exiting asks first. It needs a
 
 ## Main menu on phones
 
-Under 768px a bottom bar replaces the sidebar's buttons: **Scripts**, **Search** and **Settings**. Scripts opens the script list as a page, with **New script** and **Import** under its **+**. **Tests** is at the end of Settings. The bar hides while the keyboard is open or a block is being edited.
+Under 768px a bottom bar replaces the sidebar's buttons: **Scripts** (the script list), **Add** (**New script** and **Import**), **Search** and **Settings**. **Tests** is at the end of Settings. The bar hides while the keyboard is open or a block is being edited.
 
 ## Settings
 
