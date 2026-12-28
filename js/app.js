@@ -1741,29 +1741,37 @@ function dismissBlockDrawer(){
   closeBlockMenu();
   if(field?.isConnected)field.focus({preventScroll:true});
 }
-// Every drawer closes the same ways: Escape, a tap above it, or dragging its handle down.
+// Every drawer closes the same ways: Escape, a tap above it, or dragging it down.
 function bindDrawer(drawer,dismiss){
   drawer.addEventListener('cancel',e=>{if(e.target===drawer){e.preventDefault();dismiss()}});
   drawer.addEventListener('click',e=>{
     if(e.target===drawer&&e.clientY<drawer.getBoundingClientRect().top)dismiss();
   });
-  const handle=drawer.querySelector('.drawer-handle');
+  // A drag can start anywhere, rows included: past a few pixels the drawer takes the pointer, so the
+  // row under it isn't pressed. If the rows don't fit the screen, a swipe scrolls them instead.
+  new ResizeObserver(()=>{
+    drawer.style.touchAction=drawer.scrollHeight>drawer.clientHeight?'pan-y':'none';
+  }).observe(drawer);
   let dragStart=null;
-  handle.addEventListener('pointerdown',e=>{
-    dragStart=e.clientY;
-    handle.setPointerCapture(e.pointerId);
+  drawer.addEventListener('pointerdown',e=>{
+    if(e.isPrimary&&e.button===0&&e.clientY>=drawer.getBoundingClientRect().top)dragStart=e.clientY;
   });
-  handle.addEventListener('pointermove',e=>{
-    if(handle.hasPointerCapture(e.pointerId)&&dragStart!==null)
-      drawer.style.setProperty('--drawer-drag',Math.max(0,e.clientY-dragStart)+'px');
+  drawer.addEventListener('pointermove',e=>{
+    if(!e.isPrimary||dragStart===null)return;
+    const distance=e.clientY-dragStart;
+    if(!drawer.hasPointerCapture(e.pointerId)){
+      if(Math.abs(distance)<8)return;
+      drawer.setPointerCapture(e.pointerId);
+    }
+    drawer.style.setProperty('--drawer-drag',Math.max(0,distance)+'px');
   });
-  handle.addEventListener('lostpointercapture',()=>{
-    dragStart=null;
-    drawer.style.removeProperty('--drawer-drag');
+  const endDrag=()=>{dragStart=null;drawer.style.removeProperty('--drawer-drag')};
+  drawer.addEventListener('pointerup',e=>{
+    const dismissed=e.isPrimary&&drawer.hasPointerCapture(e.pointerId)&&dragStart!==null&&e.clientY-dragStart>56;
+    endDrag();
+    if(dismissed)dismiss();
   });
-  handle.addEventListener('pointerup',e=>{
-    if(dragStart!==null&&e.clientY-dragStart>56)dismiss();
-  });
+  drawer.addEventListener('pointercancel',endDrag);
 }
 bindDrawer(blockDrawer,dismissBlockDrawer);
 function showBlockMenu(menu,origin,trigger,fill,drawerTitle){
