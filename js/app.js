@@ -154,7 +154,10 @@ updateInstallStatus();
 // js/sync.js calls startApp() once the user is signed in (or right away when sync isn't set up),
 // so the last script is only restored after the account's latest copies have come down.
 let startApp;const appReady=new Promise(resolve=>{startApp=resolve});
-const req=indexedDB.open('rehearsal-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('scripts',{keyPath:'id'});req.onsuccess=async()=>{db=req.result;await appReady;try{const scripts=await getAll();const lastId=localStorage.getItem("rehearsal-last-opened");if(lastId==='tests'){await openTests();return}if(lastId==='settings'){await openSettings();return}const target=scripts.find(s=>s.id===lastId)||scripts[0];if(target)await openScript(target);else await library()}catch(e){console.error("Could not restore last script",e);await library()}finally{document.body.classList.remove('booting')}};req.onerror=()=>{document.body.classList.remove('booting');alert('Local storage unavailable. Try a modern browser.')};
+const req=indexedDB.open('rehearsal-v1',1);req.onupgradeneeded=()=>req.result.createObjectStore('scripts',{keyPath:'id'});req.onsuccess=async()=>{db=req.result;await appReady;try{const scripts=await getAll();const lastId=localStorage.getItem("rehearsal-last-opened");if(lastId==='tests'){await openTests();return}if(lastId==='settings'){await openSettings();return}const target=scripts.find(s=>s.id===lastId)||scripts[0];if(target)await openScript(target);else await library()}catch(e){console.error("Could not restore last script",e);await library()}finally{document.body.classList.remove('booting');document.querySelectorAll('#turns textarea').forEach(fitField)}};req.onerror=()=>{document.body.classList.remove('booting');alert('Local storage unavailable. Try a modern browser.')};
+// Script text fields are as tall as their text. Fields built while the page is still hidden behind
+// the loader measure 0, so they're fitted again once it shows.
+function fitField(field){field.style.height='auto';field.style.height=Math.max(field.classList.contains('dialogue')?46:0,field.scrollHeight)+'px'}
 const store=(mode='readonly')=>db.transaction('scripts',mode).objectStore('scripts');const getAll=()=>new Promise((ok,no)=>{let r=store().getAll();r.onsuccess=()=>ok(r.result);r.onerror=no});
 // Saving stamps updatedAt only when the content changed (not when a script is just opened, which
 // updates lastUsed), so sync (js/sync.js) only sends real edits and the newest edit wins.
@@ -1582,11 +1585,14 @@ function updateAppViewport(){
   if(open)keyboardHeight=screenHeight()-viewport.height;
   // With the keyboard closed there's nothing to pan, but iOS reports the old offset for a moment
   // while the keyboard closes; trust only the closed state then.
-  const top=(open?viewport.offsetTop:0)+'px',height=viewport.height+'px';
+  const top=(open?viewport.offsetTop:0)+'px';
+  // Heights are only for the open keyboard. Otherwise the CSS stretches the main area to the menu:
+  // the installed iOS app reports a visualViewport.height without the safe areas (WebKit bug 254868).
+  const height=open?viewport.height+'px':'';
   // Safari can report the native pan in scrollY before visualViewport.offsetTop
   // catches up. Use the reported pan from either source to keep the editing bar in view.
   const pan=Math.max(0,viewport.offsetTop,window.scrollY);
-  const bottom=Math.min(screenHeight(),pan+viewport.height)+'px';
+  const bottom=open?Math.min(screenHeight(),pan+viewport.height)+'px':'';
   // Only write when the numbers change: each write lays out the whole main area again.
   const styles=document.documentElement.style;
   if(styles.getPropertyValue('--app-viewport-top')!==top)styles.setProperty('--app-viewport-top',top);
@@ -2099,7 +2105,7 @@ function render(){
       record.onclick=()=>recordLine(i,record);controls.append(record);
       if(t.audio){const listen=el('button');listen.type='button';listen.className='btn btn-ghost btn-icon-lg';setTip(listen,'Listen');listen.setAttribute('aria-label','Listen');listen.replaceChildren(icon('play'));listen.onclick=()=>{const url=URL.createObjectURL(t.audio);const a=new Audio(url);const fail=message=>{URL.revokeObjectURL(url);alert(`Couldn't play this recording (${t.audio.size} bytes, ${t.audio.type||'unknown format'}). ${message||''}`.trim())};a.onended=()=>URL.revokeObjectURL(url);a.onerror=()=>fail(a.error?.message);a.play().catch(e=>{if(!a.error)fail(e.message)})};controls.append(listen)}div.append(controls);
     }
-    root.append(div);if(field){field.style.height='auto';field.style.height=Math.max(field.classList.contains('dialogue')?46:0,field.scrollHeight)+'px'}
+    root.append(div);if(field)fitField(field);
   });
   if(focusedKind&&focusedIndex>=0){
     const currentIndex=script.turns.indexOf(focusedTurn);
