@@ -1,0 +1,7 @@
+{
+  "name": "rehearsal-app",
+  "private": true,
+  "scripts": {
+    "check": "node scripts/check.mjs"
+  }
+}

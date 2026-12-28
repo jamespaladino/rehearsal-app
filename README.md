@@ -12,7 +12,7 @@ Open `index.html` in a modern browser (Chrome, Edge, Safari or Firefox). Opening
 
 The microphone only works on `file://` or `http://localhost`. If you host the app anywhere else, serve it over HTTPS.
 
-**GitHub Pages:** `.github/workflows/pages.yml` deploys `main` on every push, once the script import tests pass. The speech runtimes and models aren't in git, so the workflow downloads and verifies them with `speech-lab/setup.py` before publishing. In the repository's Settings > Pages, set Source to "GitHub Actions".
+**GitHub Pages:** `.github/workflows/pages.yml` deploys `main` on every push, once `npm run check` passes. Pull requests run the same check. The speech runtimes and models aren't in git, so the workflow downloads and verifies them with `speech-lab/setup.py` before publishing. In the repository's Settings > Pages, set Source to "GitHub Actions".
 
 ## Voice detection in play mode
 
