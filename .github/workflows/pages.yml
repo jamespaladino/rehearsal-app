@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - run: node script-import/tests/run.js
+      - run: npm run check
 
   build:
     needs: test
