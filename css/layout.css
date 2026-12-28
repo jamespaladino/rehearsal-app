@@ -415,6 +415,7 @@
 
 .mobile-nav,
 .scripts-title,
+#backToScripts,
 .settings-tests {
   display: none;
 }
@@ -504,6 +505,12 @@
     outline: 2px solid var(--ring);
     outline-offset: -4px;
     border-radius: var(--radius-lg);
+  }
+
+  /* Pulled left so the arrow, not the button's padding, lines up with the page edge. */
+  #backToScripts {
+    display: inline-flex;
+    margin-left: -10px;
   }
 
   .scripts-title {

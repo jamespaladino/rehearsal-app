@@ -18,6 +18,7 @@ function setSidebar(open){
   if(mobileQuery.matches){
     shell.classList.toggle('sidebar-mobile-open',open);
     // The list covers the page, so keep the keyboard and screen readers out of what's behind it.
+    if(open&&appMain.contains(document.activeElement))document.activeElement.blur();
     appMain.inert=open;
     if(!open&&$('sidebar').contains(document.activeElement))$('navScripts').focus({preventScroll:true});
     syncMobileNavCurrent();
@@ -975,6 +976,7 @@ function updateScriptHeader(){
   syncMobileEditBar();
   $('topScriptTitleText').textContent=script?(script.title||'Untitled script'):'';
   $('titleDropdownWrap').classList.toggle('hidden',!script);
+  $('backToScripts').classList.toggle('hidden',!script);
   closeTitleDropdown();
   $('topScriptActions').classList.toggle('hidden',!script);
   $('topScriptMenu').classList.add('hidden');
@@ -1616,12 +1618,13 @@ function syncMobileNavCurrent(){
     if(item.id===current)item.setAttribute('aria-current','true');else item.removeAttribute('aria-current');
   }
 }
-$('navScripts').onclick=async()=>{
-  if(shell.classList.contains('sidebar-mobile-open')){setSidebar(false);return}
+async function showScripts(){
   // No scripts to list: show the empty library, with its New script and Import buttons.
   if(!(await getAll()).length){await returnToLibrary();return}
   setSidebar(true);
-};
+}
+$('backToScripts').onclick=showScripts;
+$('navScripts').onclick=()=>shell.classList.contains('sidebar-mobile-open')?setSidebar(false):showScripts();
 const addDrawer=$('addDrawer');
 $('navAdd').onclick=()=>{closeMenu();addDrawer.showModal();$('navAdd').setAttribute('aria-expanded','true')};
 addDrawer.onclose=()=>$('navAdd').setAttribute('aria-expanded','false');
