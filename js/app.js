@@ -989,6 +989,7 @@ function updateScriptHeader(){
   $('backToScripts').classList.toggle('hidden',!script);
   closeTitleDropdown();
   $('topScriptActions').classList.toggle('hidden',!script);
+  $('scriptViewToggle').classList.toggle('hidden',!script);
   $('topScriptMenu').classList.add('hidden');
   $('topScriptMenuToggle').setAttribute('aria-expanded','false');
 }
@@ -1028,7 +1029,7 @@ $('titleDropdown').onsubmit=async e=>{
 };
 document.addEventListener('click',e=>{if(!e.target.closest('#titleDropdownWrap'))closeTitleDropdown()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeTitleDropdown()});
-$('topScriptMenuToggle').onclick=e=>{e.stopPropagation();const menu=$('topScriptMenu');const opening=menu.classList.contains('hidden');if(opening&&script)$('topPin').replaceChildren(icon(isPinned(script)?'pin-off':'pin'),document.createTextNode(isPinned(script)?'Unpin':'Pin'));if(opening&&script)drawScriptViewOptions();menu.classList.toggle('hidden',!opening);$('topScriptMenuToggle').setAttribute('aria-expanded',String(opening))};
+$('topScriptMenuToggle').onclick=e=>{e.stopPropagation();const menu=$('topScriptMenu');const opening=menu.classList.contains('hidden');if(opening&&script)$('topPin').replaceChildren(icon(isPinned(script)?'pin-off':'pin'),document.createTextNode(isPinned(script)?'Unpin':'Pin'));menu.classList.toggle('hidden',!opening);$('topScriptMenuToggle').setAttribute('aria-expanded',String(opening))};
 $('topScriptActions').onclick=e=>e.stopPropagation();
 document.addEventListener('click',e=>{if(!e.target.closest('#topScriptActions'))$('topScriptMenu').classList.add('hidden')});
 $('topPin').onclick=()=>{if(script){$('topScriptMenu').classList.add('hidden');togglePin(script.id)}};
@@ -1609,7 +1610,7 @@ function syncMobileEditBar(){
     $('mobileMoveUp').disabled=!block?.previousElementSibling;
     $('mobileMoveDown').disabled=!block?.nextElementSibling;
     $('mobileBeatDuration').classList.toggle('hidden',block?.dataset.who!=='beat');
-  }else if(history.parentElement===mobileEditBar)$('playButton').before(history);
+  }else if(history.parentElement===mobileEditBar)$('scriptViewToggle').before(history);
 }
 document.addEventListener('focusout',()=>requestAnimationFrame(syncMobileEditBar));
 mobileQuery.addEventListener('change',syncMobileEditBar);
@@ -1817,38 +1818,41 @@ function preserveTypedPunctuation(event,previous){
     field.setRangeText(literal,end-1,end,'end');
   }
 }
-// ---- Script views: ways to read the open script, chosen in its menu ------------------------
+// ---- Script views: ways to read the open script, chosen beside Start -----------------------
 // Remembered per script on this device. Normal is the editor (#turns); the others are read-only
 // text in #scriptView, so the shortened lines can never be saved over the real ones.
 const SCRIPT_VIEWS=[
-  {value:'normal',label:'Normal',icon:'scroll-text'},
-  {value:'monologue',label:'Monologue',icon:'user-round'},
+  {value:'normal',label:'Normal',icon:'pencil'},
+  {value:'monologue',label:'Monologue',icon:'speech'},
   {value:'first-letter',label:'First letter',icon:'text-initial'},
 ];
 const scriptViewKey=()=>'rehearsal-script-view-'+script.id;
 function scriptView(){const v=pref(scriptViewKey(),'normal');return SCRIPT_VIEWS.some(o=>o.value===v)?v:'normal'}
-function drawScriptViewOptions(){
-  const current=scriptView();
-  $('topScriptViews').replaceChildren(...SCRIPT_VIEWS.map(o=>dropdownRadioItem({label:o.label,icon:o.icon,checked:o.value===current,onSelect:()=>{
-    $('topScriptMenu').classList.add('hidden');
-    $('topScriptMenuToggle').setAttribute('aria-expanded','false');$('topScriptMenuToggle').focus({preventScroll:true});
-    if(o.value!==current)setScriptView(o.value);
-  }})));
-}
+// Each click moves to the next view; the button shows the current one.
+$('scriptViewToggle').onclick=()=>{
+  const at=SCRIPT_VIEWS.findIndex(o=>o.value===scriptView());
+  setScriptView(SCRIPT_VIEWS[(at+1)%SCRIPT_VIEWS.length].value);
+};
 // The elements showing each block in the current view, as [element, block index].
 function viewBlocks(){
   return scriptView()==='normal'?[...$('turns').children].map((x,i)=>[x,i]):
     [...$('scriptView').querySelectorAll('[data-index]')].map(x=>[x,Number(x.dataset.index)]);
 }
 // Switching keeps your place: the block at the top of the screen stays there, or the next one shown.
+// Until you scroll, further switches use the same block, so a short view can't lose your place.
+let viewAnchor=null;
 function setScriptView(value){
   const scroller=scriptScroller(),top=document.querySelector('.app-header').getBoundingClientRect().bottom;
-  const anchor=scroller.scrollTop>0&&viewBlocks().find(([x])=>x.getBoundingClientRect().bottom>top);
-  const offset=anchor&&anchor[0].getBoundingClientRect().top;
+  if(viewAnchor?.id!==script.id||Math.abs(scroller.scrollTop-viewAnchor.scrollTop)>2){
+    const first=scroller.scrollTop>0&&viewBlocks().find(([x])=>x.getBoundingClientRect().bottom>top);
+    viewAnchor={id:script.id,index:first?first[1]:-1,offset:first?first[0].getBoundingClientRect().top:0};
+  }
   setPref(scriptViewKey(),value);render();
-  if(!anchor)return;
-  const blocks=viewBlocks(),next=blocks.find(([,i])=>i>=anchor[1])||blocks.at(-1);
-  if(next)scroller.scrollBy({top:next[0].getBoundingClientRect().top-offset,behavior:'instant'});
+  if(viewAnchor.index>=0){
+    const blocks=viewBlocks(),next=blocks.find(([,i])=>i>=viewAnchor.index)||blocks.at(-1);
+    if(next)scroller.scrollBy({top:next[0].getBoundingClientRect().top-viewAnchor.offset,behavior:'instant'});
+  }
+  viewAnchor.scrollTop=scroller.scrollTop;
 }
 // "I don't know, Sam." becomes "I d k, S." Punctuation and (directions) stay as written.
 function firstLetters(text){
@@ -1874,6 +1878,8 @@ function spokenWordCount(text){
 }
 function renderScriptView(){
   const view=scriptView(),root=$('scriptView');
+  const {label,icon:iconName}=SCRIPT_VIEWS.find(o=>o.value===view),toggle=$('scriptViewToggle');
+  toggle.replaceChildren(icon(iconName));toggle.setAttribute('aria-label','View: '+label);setTip(toggle,label);
   root.classList.toggle('hidden',view==='normal');root.replaceChildren();
   if(view==='normal')return;
   const block=(...parts)=>{
