@@ -123,3 +123,19 @@ Neither runtime needs cross-origin isolation (`SharedArrayBuffer`), so a plain s
 - Each take has one cue. If the cue words occur earlier in the dialogue, the earlier occurrence fires first, which counts as premature; that is intended, because the real app would fire there too.
 - Vosk's `flush()` has no explicit acknowledgement, so it waits until results stop arriving for 400 ms. This affects only the final transcript, not cue timing.
 - Model load time includes fetching from the local server, so it underestimates load time over a real network.
+
+## Muffled speech benchmark
+
+`muffled-bench/` measures how often the app catches the end of a line when speech is muffled, quiet, far from the microphone, mumbled or trails off. It runs in Node, plays 40 made-up lines in synthetic voices to VAD, Sherpa and Vosk, and prints a table. It also counts false starts: moving on early, after the actor dries, or on a different line.
+
+```sh
+python3 speech-lab/setup.py                   # the speech models, once
+cd speech-lab/muffled-bench
+npm install --ignore-scripts
+npm run bench                                 # about 3 minutes
+npm run bench -- --voices 400                 # the same lines in other voices, to confirm a result
+node browser.mjs                              # the heavy muffling again, in the real browser engine (needs Playwright)
+node score.test.mjs                           # quick tests, part of npm run check
+```
+
+To try a new matching rule, add it to `STRATEGIES` in `score.mjs`. The voices are synthetic and the muffling is simulated, so use the results to compare ideas, not to predict exact rates for a real actor. The clips never pass through a browser's noise suppression or gain control.
