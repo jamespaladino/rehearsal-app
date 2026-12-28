@@ -1,0 +1,289 @@
+{
+"blocks": [
+{
+"type": "scene_heading",
+"text": "INT. BOATHOUSE - NIGHT",
+"who": null
+},
+{
+"type": "action",
+"text": "Rain hammers the tin roof. MARA QUILL (40s) kneels by a dead outboard motor, sleeves rolled, a torch clamped in her teeth.",
+"who": null
+},
+{
+"type": "action",
+"text": "The door BANGS open. TOBY MCCRAE, soaked through, stands there holding two paper bags.",
+"who": null
+},
+{
+"type": "character",
+"text": "TOBY",
+"who": "TOBY"
+},
+{
+"type": "dialogue",
+"text": "They were out of everything except the egg ones. I got you two egg ones.",
+"who": "TOBY"
+},
+{
+"type": "character",
+"text": "MARA",
+"who": "MARA"
+},
+{
+"type": "parenthetical",
+"text": "(around the torch)",
+"who": "MARA"
+},
+{
+"type": "dialogue",
+"text": "Shut the door.",
+"who": "MARA"
+},
+{
+"type": "action",
+"text": "He does. The noise drops by half.",
+"who": null
+},
+{
+"type": "character",
+"text": "TOBY",
+"who": "TOBY"
+},
+{
+"type": "dialogue",
+"text": "Is it the fuel line? Because last time it was the fuel line, and you said it wasn't the fuel line for about three hours.",
+"who": "TOBY"
+},
+{
+"type": "character",
+"text": "MARA",
+"who": "MARA"
+},
+{
+"type": "dialogue",
+"text": "It isn't the fuel line.",
+"who": "MARA"
+},
+{
+"type": "parenthetical",
+"text": "(beat)",
+"who": "MARA"
+},
+{
+"type": "dialogue",
+"text": "It might be the fuel line.",
+"who": "MARA"
+},
+{
+"type": "action",
+"text": "She takes the torch out of her mouth and points it at him. He squints.",
+"who": null
+},
+{
+"type": "character",
+"text": "DR. OKAFOR",
+"who": "DR. OKAFOR"
+},
+{
+"type": "dialogue",
+"text": "Is somebody in there? I can see a light.",
+"who": "DR. OKAFOR"
+},
+{
+"type": "action",
+"text": "They freeze.",
+"who": null
+},
+{
+"type": "character",
+"text": "MARA",
+"who": "MARA"
+},
+{
+"type": "parenthetical",
+"text": "(whispering)",
+"who": "MARA"
+},
+{
+"type": "dialogue",
+"text": "Did you lock the gate?",
+"who": "MARA"
+},
+{
+"type": "character",
+"text": "TOBY",
+"who": "TOBY"
+},
+{
+"type": "dialogue",
+"text": "Define lock.",
+"who": "TOBY"
+},
+{
+"type": "transition",
+"text": "CUT TO:",
+"who": null
+},
+{
+"type": "scene_heading",
+"text": "EXT. JETTY - CONTINUOUS",
+"who": null
+},
+{
+"type": "action",
+"text": "DR. OKAFOR, sixties, umbrella losing its fight with the wind, picks her way along the boards. A SECURITY GUARD follows at a distance he considers safe.",
+"who": null
+},
+{
+"type": "character",
+"text": "SECURITY GUARD",
+"who": "SECURITY GUARD"
+},
+{
+"type": "dialogue",
+"text": "Ma'am, I really think we should wait for the police. That's what they said on the phone. They said wait.",
+"who": "SECURITY GUARD"
+},
+{
+"type": "character",
+"text": "DR. OKAFOR",
+"who": "DR. OKAFOR"
+},
+{
+"type": "dialogue",
+"text": "You wait. I have been waiting since 1987.",
+"who": "DR. OKAFOR"
+},
+{
+"type": "action",
+"text": "She reaches the boathouse door and knocks, politely, three times.",
+"who": null
+},
+{
+"type": "character",
+"text": "DR. OKAFOR",
+"who": "DR. OKAFOR"
+},
+{
+"type": "dialogue",
+"text": "Mara? It's only me. I brought the other key.",
+"who": "DR. OKAFOR"
+},
+{
+"type": "scene_heading",
+"text": "INT. BOATHOUSE - NIGHT",
+"who": null
+},
+{
+"type": "action",
+"text": "Mara stares at the door. Toby stares at Mara.",
+"who": null
+},
+{
+"type": "character",
+"text": "TOBY",
+"who": "TOBY"
+},
+{
+"type": "dialogue",
+"text": "What other key?",
+"who": "TOBY"
+},
+{
+"type": "character",
+"text": "MARA",
+"who": "MARA"
+},
+{
+"type": "dialogue",
+"text": "I told you there was a boat. I told you it didn't run. What I may not have mentioned, and I want you to stay calm, is whose boat it is.",
+"who": "MARA"
+},
+{
+"type": "character",
+"text": "TOBY",
+"who": "TOBY"
+},
+{
+"type": "dialogue",
+"text": "NO.",
+"who": "TOBY"
+},
+{
+"type": "character",
+"text": "MARA",
+"who": "MARA"
+},
+{
+"type": "dialogue",
+"text": "Toby.",
+"who": "MARA"
+},
+{
+"type": "character",
+"text": "TOBY",
+"who": "TOBY"
+},
+{
+"type": "parenthetical",
+"text": "(backing into a shelf, which gives way behind him)",
+"who": "TOBY"
+},
+{
+"type": "dialogue",
+"text": "No, no, no. I brought sandwiches. People who bring sandwiches are not accomplices, that is a legal principle.",
+"who": "TOBY"
+},
+{
+"type": "action",
+"text": "Paint tins roll across the floor. One of them comes to rest against the door.",
+"who": null
+},
+{
+"type": "character",
+"text": "DR. OKAFOR",
+"who": "DR. OKAFOR"
+},
+{
+"type": "dialogue",
+"text": "Is that egg?",
+"who": "DR. OKAFOR"
+},
+{
+"type": "action",
+"text": "Mara crosses to the door, puts her hand on the bolt, and looks back at the boat one more time.",
+"who": null
+},
+{
+"type": "character",
+"text": "MARA",
+"who": "MARA"
+},
+{
+"type": "dialogue",
+"text": "If I open this, we don't get to be people who didn't.",
+"who": "MARA"
+},
+{
+"type": "character",
+"text": "TOBY",
+"who": "TOBY"
+},
+{
+"type": "dialogue",
+"text": "We were never going to be those people.",
+"who": "TOBY"
+},
+{
+"type": "action",
+"text": "She slides the bolt.",
+"who": null
+},
+{
+"type": "transition",
+"text": "FADE OUT.",
+"who": null
+}
+]
+}

@@ -8,7 +8,7 @@
 //   Line { text, gap: boolean, page?, x? }   gap = blank space above this line
 
 import { makeBlock, addFlag } from '../model.js';
-import { isAllCaps, isCueCaps, isSceneHeading, isActHeading, splitSceneNumber, isTransitionText, isMore, isContinuedMarker, isPageNumber, parseCue, clean } from '../text.js';
+import { isAllCaps, isCueCaps, isSceneHeading, isActHeading, isEndLabel, splitSceneNumber, isTransitionText, isMore, isContinuedMarker, isPageNumber, parseCue, clean } from '../text.js';
 
 export const plain = { id: 'plain', name: 'Plain text or stage play' };
 
@@ -35,7 +35,7 @@ export function parseInline(text) {
 /** A name on its own row. Names don't end in punctuation, which is what separates them from "NO!". */
 export function stackedCue(text) {
   const t = text.trim().replace(/:$/, '');
-  if (/[.!?,;:…-]$/.test(t.replace(/\([^)]*\)/g, '').trim()) || isSceneHeading(t) || isTransitionText(t) || isActHeading(t) || isMore(t) || isContinuedMarker(t)) return null;
+  if (/[.!?,;:…-]$/.test(t.replace(/\([^)]*\)/g, '').trim()) || isSceneHeading(t) || isTransitionText(t) || isActHeading(t) || isEndLabel(t) || isMore(t) || isContinuedMarker(t)) return null;
   return isCueCaps(t) ? parseCue(t) : null;
 }
 

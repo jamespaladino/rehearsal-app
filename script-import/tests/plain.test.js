@@ -46,11 +46,18 @@ test('files that can\'t be read say what to do', async () => {
 
 test('script names skip software leftovers', () => {
   assert.strictEqual(scriptTitle({ title: 'Microsoft Word - Boats.docx' }, 'x.pdf'), 'Boats');
-  assert.strictEqual(scriptTitle({ title: 'Untitled' }, 'My_scene v2.pdf'), 'My scene v2');
+  assert.strictEqual(scriptTitle({ title: 'Untitled' }, 'My_scene v2 (1).pdf'), 'My scene v2');
 });
 
 test('unsure blocks are marked for the editor, and a name with no line is kept', () => {
   const r = parseLayout(layout([['heading', 'INT. A - DAY'], ['blank'], ['action', 'Rain.'], ['blank'], ['character', 'ANNA'], ['dialogue', 'Hi.'], ['blank'], ['character', 'BEN'], ['blank'], ['action', 'He waits.']]));
   const s = toRehearsalScript(r, { meCharacter: 'ANNA' });
   assert.deepStrictEqual(s.turns.filter((t) => t.check).map((t) => t.text), ['BEN']);
+});
+
+test('a one-off near-copy of a bigger part is marked', () => {
+  const say = (name, text) => [['character', name], ['dialogue', text], ['blank']];
+  const r = parseLayout(layout([['heading', 'INT. BAR - DAY'], ['blank'], ['action', 'Rain.'], ['blank'],
+    ...say('FRANK THE POSTMAN', 'One.'), ...say('MARA', 'Two.'), ...say('FRANK THE POSTMAN', 'Three.'), ...say('FRANK POSTMAN', 'Four.'), ...say('FRANK THE POSTMAN', 'Five.'), ...say('YOUNG MARA', 'Six.')]));
+  assert.deepStrictEqual(r.blocks.filter((b) => b.review).map((b) => b.text), ['FRANK POSTMAN']);
 });

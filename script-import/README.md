@@ -15,7 +15,7 @@ node script-import/tests/run.js stitch     # only tests whose file or name conta
 The end-to-end PDF tests (`tests/pdf.test.js`) need Node 20+ for pdf.js and are skipped on older
 Node with a note; everything else, including the classifier and page-break stitching, runs on 16.
 
-**Accuracy** (Node 20+), scored against answer keys in 18 formats:
+**Accuracy** (Node 20+), scored against answer keys in 19 formats:
 
 ```sh
 node script-import/bench/run.js                 # every file
@@ -95,6 +95,9 @@ script (editable in the character field); the line still belongs to the bare nam
 2. **Rows and segments** (`src/layout.js`): runs are grouped into lines, and split where there's a
    wide gap. That keeps dual dialogue columns, margin scene numbers and revision asterisks apart.
    Indents written as leading spaces are converted to positions.
+   Before that, `src/pdf-order.js` replays the page's drawing to leave out text a casting office
+   painted over and to mend words the PDF split. Notes typed over the script (START, END, the role)
+   are dropped by their font, and rotated text is ignored as a watermark.
 3. **Clean** (`src/clean.js`): removes the following.
    - Page numbers and repeated running headers/footers.
    - `(CONTINUED)` / `CONTINUED:` markers.
@@ -140,11 +143,11 @@ dependencies.
 
 ## Known limitations
 
-- **No OCR.** Scanned PDFs (no text layer) are detected, flagged and skipped. The Vision
-  framework isn't available in a browser. tesseract.js (Apache-2.0) could be added later as an
-  on-device fallback, at the cost of roughly 15 MB of language data.
-- **Tested on generated scripts only.** The benchmark covers 18 layouts, but two scenes. Real files
-  will turn up cases the rules don't cover yet.
+- **No OCR.** Scanned PDFs (no text layer) are detected and refused, and scanned pages in a mixed
+  file are skipped with a warning. tesseract.js (Apache-2.0) read three scanned sides well in a trial,
+  for a download of about 6 MB.
+- **Crossed-out scenes are imported.** A line or cross drawn over a scene isn't recognised, and
+  START and END notes are dropped without trimming the script to them.
 - **`.pages`, `.doc` and `.rtf`** aren't read; the app says to save them as a PDF.
 - **Text with no blank lines and no indents** is split by line length, which can put a short stage
   direction at the end of the speech before it.

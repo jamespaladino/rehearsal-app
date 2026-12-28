@@ -1,6 +1,8 @@
 // pdf.js adapter: PDF bytes -> positioned pages for parseLayout. The pdf.js module is passed in,
 // so the same code runs in the browser (vendor/pdfjs-4.10.38/pdf.min.mjs) and in Node 20+.
 
+import { drawingOrder, isCovered, removeFalseSpaces } from './pdf-order.js';
+
 const IMAGE_OPS = ['paintImageXObject', 'paintInlineImageXObject', 'paintImageMaskXObject', 'paintJpegXObject'];
 
 /**
@@ -23,6 +25,8 @@ export async function readPdfPages(data, pdfjs) {
       const page = await doc.getPage(n);
       const vp = page.getViewport({ scale: 1 });
       const content = await page.getTextContent();
+      const ops = await page.getOperatorList();
+      const drawn = drawingOrder(ops, pdfjs.OPS);
       const items = [];
       for (const it of content.items) {
         if (typeof it.str !== 'string' || !it.str) continue;
@@ -30,13 +34,16 @@ export async function readPdfPages(data, pdfjs) {
         // Diagonal or vertical text is a watermark or a margin stamp, never part of the script.
         if (Math.abs(b) > Math.abs(a) * 0.1 && page.rotate % 180 === 0) continue;
         const [x, y] = vp.convertToViewportPoint(e, f);
-        items.push({ str: it.str, x, y, w: it.width, size: Math.hypot(c, d) || it.height || 12 });
+        const size = Math.hypot(c, d) || it.height || 12;
+        // A casting office whites out other scenes by drawing boxes over them; the text is still
+        // in the file.
+        if (isCovered(drawn, e, f, it.width, size)) continue;
+        items.push({ str: removeFalseSpaces(it.str, e, f, it.width, drawn), x, y, w: it.width, size, family: content.styles[it.fontName]?.fontFamily });
       }
-      // Only look for images on pages with little text (cheap check for scanned pages).
+      // Images only matter on pages with little text (probably scanned).
       let hasImages = false;
       const chars = items.reduce((sum, it) => sum + it.str.trim().length, 0);
       if (chars < 20) {
-        const ops = await page.getOperatorList();
         hasImages = ops.fnArray.some((fn) => imageOps.has(fn));
       }
       pages.push({ width: vp.width, height: vp.height, items, hasImages });

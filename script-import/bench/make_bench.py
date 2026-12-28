@@ -312,6 +312,43 @@ def sides(p, n):
     p.put('Property of Lantern Casting. Do not distribute.', 2.6 * IN, 10.65 * IN, 'Helvetica', 8)
 
 
+def stamped(p, n):
+    """What casting offices type over sides: the role, START and END, and the service's name."""
+    p.put('Role: TOBY  %d/3' % n, 0.7 * IN, 0.35 * IN, 'Helvetica-Bold', 16)
+    p.put('START', 0.35 * IN, p.top + 2 * p.lead, 'Helvetica-Bold', 14)
+    p.put('Sc 1', 0.35 * IN, p.top + 3 * p.lead, 'Helvetica', 14)
+    p.put('END', 7.4 * IN, p.top + 9 * p.lead, 'Helvetica-Bold', 14)
+    c = p.c
+    c.saveState()
+    c.translate(8.2 * IN, 4 * IN)
+    c.rotate(90)
+    c.setFont('Helvetica-Bold', 9)
+    c.drawString(0, 0, 'Sides by Lantern Casting')
+    c.restoreState()
+
+
+def whited_out(p, text, x, align='left', font=None):
+    # Nudges a letter in long words, and paints over a line of another scene further down.
+    if align == 'right':
+        x -= p.width(text)
+    m = re.search(r'[a-z]{7,}', text)
+    if m:
+        cut = m.start() + 3
+        p.put(text[:cut], x)
+        p.put(text[cut:], x + p.width(text[:cut]) + 1.6)
+    else:
+        p.put(text, x)
+    if not getattr(p.c, 'covered', None) == p.n:
+        p.c.covered = p.n
+        y = p.h - 0.7 * IN
+        p.put('HARBOURMASTER', 3.7 * IN, y)
+        p.put('This belongs to another scene.', 2.5 * IN, y + 12)
+        p.c.setFillGray(1)
+        p.c.rect(1 * IN, p.h - y - 20, 6 * IN, 34, stroke=0, fill=1)
+        p.c.setFillGray(0)
+    p.y += p.lead
+
+
 def small_page(p, n):
     p.put(str(n), p.w / 2 - 4, p.h - 0.5 * IN)
 
@@ -496,6 +533,7 @@ def write_set(scene, cut, tag=''):
     make('screenplay', scene, screenplay, furniture=page_number, bottom=5)
     make('shooting-script', scene, screenplay, furniture=shooting, numbers=True, revised=revised, bottom=4)
     make('sides-watermark', cut, sides_pdf)
+    make('sides-stamped', scene, screenplay, furniture=stamped, draw=whited_out)
     make('fake-bold', scene, screenplay, furniture=page_number, draw=fake_bold)
     make('word-by-word', scene, screenplay, furniture=page_number, draw=words)
     make('narrow-indents', scene, screenplay, ind=dict(action=1.0, dialogue=1.6, paren=2.0, cue=2.6, right=7.0), furniture=page_number, split=False)

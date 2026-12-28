@@ -15,7 +15,7 @@
 import { PT_PER_INCH as IN, rowText, median } from '../layout.js';
 import { clusterX } from '../cluster.js';
 import { makeBlock, addFlag } from '../model.js';
-import { isCueCaps, isAllCaps, isSceneHeading, splitSceneNumber, isTransitionText, isActHeading, isMore, isContd, parseCue, clean } from '../text.js';
+import { isCueCaps, isAllCaps, isSceneHeading, splitSceneNumber, isTransitionText, isActHeading, isEndLabel, isMore, isContd, parseCue, clean } from '../text.js';
 
 // Standard indents, in inches from the left margin (action at 1.5" on the page). Priors only.
 export const PRIORS = { action: 0, dialogue: 1.0, parenthetical: 1.6, character: 2.2, transition: 4.5 };
@@ -97,7 +97,7 @@ function classify(rows, ctx) {
     let block = null;
 
     // Continuation after a page break: "NAME (CONT'D)" repeating the speaker cut off by (MORE).
-    if (newPage && cue && role.name === 'character') {
+    if ((newPage || pendingMore) && cue && role.name === 'character') {
       const lastSpeaker = pendingMore || (lastBlockSpeaker(out));
       const contd = cue.extensions.some(isContd);
       if (lastSpeaker && cue.name === lastSpeaker && (pendingMore || contd)) {
@@ -108,12 +108,15 @@ function classify(rows, ctx) {
         continue;
       }
     }
-    pendingMore = newPage ? null : pendingMore;
+    pendingMore = null;
 
     if (isSceneHeading(text) && (isAllCaps(text) || role.name === 'action')) {
       const { text: heading, sceneNumber } = splitSceneNumber(text);
       const atAction = role.name === 'action' || Math.abs(l.x - centers.action) < 0.3 * IN;
       block = makeBlock('scene_heading', heading, atAction ? 0.97 : 0.7, { page: l.page, meta: { sceneNumber: l.sceneNumber || sceneNumber || undefined } });
+      speech = null;
+    } else if (isEndLabel(text)) {
+      block = makeBlock('action', text, 0.9, { page: l.page });
       speech = null;
     } else if (isActHeading(text) && !speech) {
       block = makeBlock('scene_heading', text, 0.9, { page: l.page });
@@ -182,7 +185,7 @@ function classify(rows, ctx) {
 
 // ---- Role mapping ---------------------------------------------------------------------------
 
-const cueLike = (l) => !!parseCue(l.text) && isCueCaps(l.text) && !isSceneHeading(l.text) && !isTransitionText(l.text) && !isActHeading(l.text);
+const cueLike = (l) => !!parseCue(l.text) && isCueCaps(l.text) && !isSceneHeading(l.text) && !isTransitionText(l.text) && !isActHeading(l.text) && !isEndLabel(l.text);
 
 /** The line spacing inside speeches: usually the document's own, but sitcoms double-space them. */
 function speechSpacing(lines, leftMargin, lineHeight) {

@@ -24,9 +24,8 @@ export function parseLayout(pages, options = {}) {
     const chars = p.items.reduce((n, it) => n + (it.str || '').trim().length, 0);
     if (chars < 20 && (p.hasImages || chars === 0)) scanned.push(i + 1);
   });
-  if (scanned.length) {
-    warnings.push(`${scanned.length === pages.length ? 'No pages have' : `Page${scanned.length > 1 ? 's' : ''} ${scanned.join(', ')} ${scanned.length > 1 ? 'have' : 'has'}`} a text layer; ${scanned.length === pages.length ? 'this looks like a scanned PDF' : 'they look scanned'}. OCR isn't available yet, so ${scanned.length > 1 ? 'they were' : 'it was'} skipped.`);
-  }
+  if (scanned.length === pages.length) warnings.push('It’s a scan, and scans can’t be read yet.');
+  else if (scanned.length) warnings.push(`Page${scanned.length > 1 ? 's' : ''} ${scanned.join(', ')} ${scanned.length > 1 ? 'are scans and were' : 'is a scan and was'} skipped.`);
 
   // Title page: the first page when it has no scene heading and looks like a cover.
   const { title, rows: bodyRows } = stripTitlePage(allRows, pages, lineHeight);

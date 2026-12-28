@@ -23,7 +23,7 @@ import { guessMyCharacter } from './model.js';
 export function scriptTitle(result, fileName = '') {
   const title = (result.title || '').replace(/^Microsoft Word - /i, '').replace(/\.(?:docx?|pdf|fdx|fountain|txt)$/i, '').trim();
   if (title && !/^(?:untitled|document|script|final draft)\s*\d*$/i.test(title)) return title;
-  return fileName.replace(/\.[^.]+$/, '').replace(/[_\s]+/g, ' ').trim() || 'Imported script';
+  return fileName.replace(/\.[^.]+$/, '').replace(/[_\s]+/g, ' ').replace(/ \(\d+\)$/, '').trim() || 'Imported script';
 }
 
 export function toRehearsalScript(result, { title, meCharacter, id } = {}) {
