@@ -727,6 +727,8 @@ function setSectionCollapsed(name,collapsed){const all=collapsedSections();all[n
 function sidebarSection(name,label,rows){
   const group=el('div');group.className='sidebar-group';group.dataset.section=name;
   const list=el('ul');list.className='sidebar-menu';list.id='section-'+name;list.append(...rows);
+  // Phones: a plain heading; sections don't collapse.
+  if(mobileQuery.matches){const heading=el('h2',label);heading.className='sidebar-group-label';group.append(heading,list);return group}
   const trigger=el('button');trigger.type='button';trigger.className='sidebar-group-label';
   trigger.setAttribute('aria-controls',list.id);
   trigger.append(el('span',label),icon('chevron-down'));
@@ -741,16 +743,18 @@ function scriptRow(s,reorderable=false){
   const item=el('li');item.className='sidebar-menu-item';
   const open=el('button');open.type='button';open.className='sidebar-menu-button';
   open.setAttribute('aria-label','Open '+name);
-  if(script?.id===s.id){open.dataset.active='';open.setAttribute('aria-current','true')}
+  if(script?.id===s.id){open.toggleAttribute('data-active',!mobileQuery.matches);open.setAttribute('aria-current','true')}
   open.append(el('span',s.title||'Untitled'));
   open.onclick=()=>{closeMenu();closeMobileSidebar();openScript(s)};
+  if(reorderable)item.dataset.pinnedScriptId=s.id;
+  // Phones: just the title. Pin, Rename and Delete are in the open script's menu.
+  if(mobileQuery.matches){item.append(open);return item}
   const toggle=el('button');toggle.type='button';toggle.className='sidebar-menu-action';toggle.dataset.showOnHover='';toggle.append(icon('ellipsis'));
   toggle.setAttribute('aria-label','Options for '+name);toggle.setAttribute('aria-haspopup','true');toggle.setAttribute('aria-expanded','false');
   const menu=el('div');menu.className='dropdown-menu script-menu hidden';
   menu.append(
     dropdownItem(isPinned(s)?'Unpin':'Pin',()=>{closeMenu();togglePin(s.id)},undefined,isPinned(s)?'pin-off':'pin'),
     dropdownItem('Rename',()=>{closeMenu();openModal('rename',s)},undefined,'pen'));
-  if(reorderable)item.dataset.pinnedScriptId=s.id;
   menu.append(dropdownSeparator(),dropdownItem('Delete',()=>{closeMenu();openModal('delete',s)},'destructive','trash'));
   menu.onclick=e=>e.stopPropagation();
   toggle.onclick=e=>{e.stopPropagation();const wasOpen=!menu.classList.contains('hidden');closeMenu();if(!wasOpen){menu.classList.remove('hidden');placeMenu(menu,toggle);toggle.setAttribute('aria-expanded','true');activeMenu=menu}};
@@ -952,6 +956,8 @@ document.addEventListener('keydown',e=>{
   if(searchDialog.open)searchDialog.close();
   else openScriptSearch();
 });
+// Rows and section headings differ on phones.
+mobileQuery.addEventListener('change',()=>{if(db)library()});
 async function library(){
   closeMenu();
   // Load first, then replace the list in one step, so overlapping calls can't add duplicate rows.

@@ -39,7 +39,7 @@ server: run `python3 speech-lab/serve.py` and open `http://localhost:8000/`. Tes
 
 ## Main menu on phones
 
-Under 768px, or on a phone turned sideways, a bottom bar replaces the sidebar's buttons: **Scripts** (the script list), **Add** (**New script** and **Import**), **Search** and **Settings**. The bar hides while the keyboard is open or a block is being edited.
+Under 768px, or on a phone turned sideways, a bottom bar replaces the sidebar's buttons: **Scripts** (the script list; pin, rename or delete a script from its own menu once it's open), **Add** (**New script** and **Import**), **Search** and **Settings**. The bar hides while the keyboard is open or a block is being edited.
 
 ## Settings
 

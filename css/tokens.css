@@ -134,6 +134,5 @@
 @media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   :root {
     --main-gutter: 14px;
-    --script-row-height: 44px;
   }
 }

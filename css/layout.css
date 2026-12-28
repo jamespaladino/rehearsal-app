@@ -439,17 +439,18 @@
     display: none;
   }
 
-  /* Thumb-sized rows; the action's touch target fills the row. */
+  /* The script list: taller rows that stay plain when tapped or open. */
   .sidebar-library .sidebar-menu-button {
-    height: var(--script-row-height);
+    height: 40px;
+    -webkit-tap-highlight-color: transparent;
   }
 
-  .sidebar-library .sidebar-menu-action {
-    top: calc((var(--script-row-height) - 20px) / 2);
+  .sidebar-library .sidebar-menu-button:active {
+    background: transparent;
   }
 
-  .sidebar-library .sidebar-menu-action::after {
-    inset: calc((20px - var(--script-row-height)) / 2);
+  .sidebar-library .sidebar-group-label {
+    margin: 0;
   }
 
   .empty-library {
