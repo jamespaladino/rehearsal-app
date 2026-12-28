@@ -683,16 +683,6 @@ function placeMenu(menu,trigger){
   menu.style.top=(below+h>floor-margin&&above>=margin?above:below)+'px';
   menu.style.right=Math.max(margin,innerWidth-t.right)+'px';
 }
-function bindMenu(toggle,menu){
-  menu.onclick=e=>e.stopPropagation();
-  toggle.onclick=e=>{
-    e.stopPropagation();
-    const wasOpen=!menu.classList.contains('hidden');
-    closeMenu();
-    if(wasOpen)return;
-    menu.classList.remove('hidden');if(menu.closest('.sidebar'))placeMenu(menu,toggle);toggle.setAttribute('aria-expanded','true');activeMenu=menu;
-  };
-}
 $('libraryPanel').addEventListener('scroll',()=>closeMenu());
 addEventListener('resize',()=>{if(activeMenu?.closest('.sidebar'))placeMenu(activeMenu,activeMenu.previousElementSibling)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
@@ -760,7 +750,8 @@ function scriptRow(s,reorderable=false){
     dropdownItem('Rename',()=>{closeMenu();openModal('rename',s)},undefined,'pen'));
   if(reorderable)item.dataset.pinnedScriptId=s.id;
   menu.append(dropdownSeparator(),dropdownItem('Delete',()=>{closeMenu();openModal('delete',s)},'destructive','trash'));
-  bindMenu(toggle,menu);
+  menu.onclick=e=>e.stopPropagation();
+  toggle.onclick=e=>{e.stopPropagation();const wasOpen=!menu.classList.contains('hidden');closeMenu();if(!wasOpen){menu.classList.remove('hidden');placeMenu(menu,toggle);toggle.setAttribute('aria-expanded','true');activeMenu=menu}};
   item.append(open,toggle,menu);
   return item;
 }
@@ -1631,9 +1622,12 @@ $('navScripts').onclick=async()=>{
   if(!(await getAll()).length){await returnToLibrary();return}
   setSidebar(true);
 };
-bindMenu($('navAdd'),$('navAdd').nextElementSibling);
-$('addNewScript').onclick=()=>{closeMenu();newScript()};
-$('addImport').onclick=()=>{closeMenu();$('openImport').click()};
+const addDrawer=$('addDrawer');
+$('navAdd').onclick=()=>{closeMenu();addDrawer.showModal();$('navAdd').setAttribute('aria-expanded','true')};
+addDrawer.onclose=()=>$('navAdd').setAttribute('aria-expanded','false');
+bindDrawer(addDrawer,()=>addDrawer.close());
+$('addNewScript').onclick=()=>{addDrawer.close();newScript()};
+$('addImport').onclick=()=>{addDrawer.close();$('openImport').click()};
 $('navSearch').onclick=openScriptSearch;
 $('navSettings').onclick=openSettings;
 mobileQuery.addEventListener('change',syncMobileNavCurrent);
@@ -1747,27 +1741,31 @@ function dismissBlockDrawer(){
   closeBlockMenu();
   if(field?.isConnected)field.focus({preventScroll:true});
 }
-blockDrawer.addEventListener('cancel',e=>{e.preventDefault();dismissBlockDrawer()});
-blockDrawer.addEventListener('click',e=>{
-  if(e.target===blockDrawer&&e.clientY<blockDrawer.getBoundingClientRect().top)dismissBlockDrawer();
-});
-const drawerHandle=blockDrawer.querySelector('.drawer-handle');
-let drawerDragStart=null;
-drawerHandle.addEventListener('pointerdown',e=>{
-  drawerDragStart=e.clientY;
-  drawerHandle.setPointerCapture(e.pointerId);
-});
-drawerHandle.addEventListener('pointermove',e=>{
-  if(drawerHandle.hasPointerCapture(e.pointerId)&&drawerDragStart!==null)
-    blockDrawer.style.setProperty('--drawer-drag',Math.max(0,e.clientY-drawerDragStart)+'px');
-});
-drawerHandle.addEventListener('lostpointercapture',()=>{
-  drawerDragStart=null;
-  blockDrawer.style.removeProperty('--drawer-drag');
-});
-drawerHandle.addEventListener('pointerup',e=>{
-  if(drawerDragStart!==null&&e.clientY-drawerDragStart>56)dismissBlockDrawer();
-});
+// Every drawer closes the same ways: Escape, a tap above it, or dragging its handle down.
+function bindDrawer(drawer,dismiss){
+  drawer.addEventListener('cancel',e=>{if(e.target===drawer){e.preventDefault();dismiss()}});
+  drawer.addEventListener('click',e=>{
+    if(e.target===drawer&&e.clientY<drawer.getBoundingClientRect().top)dismiss();
+  });
+  const handle=drawer.querySelector('.drawer-handle');
+  let dragStart=null;
+  handle.addEventListener('pointerdown',e=>{
+    dragStart=e.clientY;
+    handle.setPointerCapture(e.pointerId);
+  });
+  handle.addEventListener('pointermove',e=>{
+    if(handle.hasPointerCapture(e.pointerId)&&dragStart!==null)
+      drawer.style.setProperty('--drawer-drag',Math.max(0,e.clientY-dragStart)+'px');
+  });
+  handle.addEventListener('lostpointercapture',()=>{
+    dragStart=null;
+    drawer.style.removeProperty('--drawer-drag');
+  });
+  handle.addEventListener('pointerup',e=>{
+    if(dragStart!==null&&e.clientY-dragStart>56)dismiss();
+  });
+}
+bindDrawer(blockDrawer,dismissBlockDrawer);
 function showBlockMenu(menu,origin,trigger,fill,drawerTitle){
   const wasOpen=openBlockMenu?.trigger===trigger;
   closeBlockMenu();

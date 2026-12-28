@@ -338,17 +338,18 @@
     <!-- Main menu on phones, in place of the sidebar's buttons. Scripts opens the sidebar as a page. -->
     <nav id="mobileNav" class="mobile-nav" aria-label="Main">
       <button id="navScripts" class="mobile-nav-item" type="button" aria-expanded="false" aria-controls="sidebar"><i data-lucide="scroll-text"></i>Scripts</button>
-      <div class="mobile-nav-add">
-        <button id="navAdd" class="mobile-nav-item" type="button" aria-haspopup="true" aria-expanded="false"><i data-lucide="plus"></i>Add</button>
-        <div class="dropdown-menu hidden">
-          <button id="addNewScript" type="button" class="dropdown-menu-item"><i data-lucide="pen-line"></i>New script</button>
-          <button id="addImport" type="button" class="dropdown-menu-item"><i data-lucide="arrow-down-to-line"></i>Import</button>
-        </div>
-      </div>
+      <button id="navAdd" class="mobile-nav-item" type="button" aria-haspopup="dialog" aria-controls="addDrawer" aria-expanded="false"><i data-lucide="plus"></i>Add</button>
       <button id="navSearch" class="mobile-nav-item" type="button" aria-haspopup="dialog"><i data-lucide="search"></i>Search</button>
       <button id="navSettings" class="mobile-nav-item" type="button"><i data-lucide="settings"></i>Settings</button>
     </nav>
   </div>
+
+  <!-- Phones: opened by Add in the bottom menu. -->
+  <dialog id="addDrawer" class="drawer" aria-label="Add script" tabindex="-1" autofocus>
+    <div class="drawer-handle" aria-hidden="true"></div>
+    <button id="addNewScript" type="button" class="dropdown-menu-item"><i data-lucide="pen-line"></i>New script</button>
+    <button id="addImport" type="button" class="dropdown-menu-item"><i data-lucide="arrow-down-to-line"></i>Import</button>
+  </dialog>
 
   <dialog id="blockDrawer" class="drawer block-drawer" aria-labelledby="blockDrawerTitle">
     <div class="drawer-handle" aria-hidden="true"></div>

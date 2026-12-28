@@ -1617,6 +1617,16 @@ button.sidebar-group-label:focus-visible {
   translate: 0 var(--drawer-drag, 0px);
 }
 
+.drawer:focus {
+  outline: none;
+}
+
+/* Menu rows in a drawer are thumb-sized. */
+.drawer :is(.dropdown-menu-item, .dropdown-menu-radio-item) {
+  min-height: 44px;
+  font-size: 16px;
+}
+
 .drawer::backdrop {
   background: rgb(0 0 0 / 48%);
 }
