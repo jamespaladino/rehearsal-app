@@ -33,17 +33,17 @@ The engines are loaded on demand from `speech-lab/js/rehearsal-engine.js`, the s
 
 - **Storage** checks whether a test recording survives closing and reopening the same browser or Home Screen app. It reports the sample, a local storage marker, and the count and size of saved reader recordings. The sample stays on the device in a separate IndexedDB database.
 - **Audio** opens the Speech Recognition Lab (`speech-lab/`) to benchmark offline speech engines for cue detection. It needs the one-time `python3 speech-lab/setup.py`. See `speech-lab/README.md`.
-- **Import** opens the script import test view, which shows the parsed blocks and confidence scores for a PDF, Fountain, or Final Draft file.
+- **Import** opens the script import test view, which shows the parsed blocks and confidence scores for any file Import accepts.
 
 Audio and Import need the local server. Run `python3 speech-lab/serve.py` and open `http://localhost:8000/`. The local server disables caching so the browser loads the latest edits.
 
-## Script import (first pass)
+## Script import
 
-`script-import/` turns a screenplay PDF, Fountain or Final Draft file into typed blocks
-(scene heading, action, character, parenthetical, dialogue, transition) with a confidence for each,
-entirely on the device. Choose **Import** at the top of the sidebar and pick a file. An import pane opens:
-name the script, choose who you play (**You**, preselected with a best guess), and review the blocks. You can retype, confirm or delete any of
-them. **Import** creates the script and opens it; exiting asks first. It needs a local server like Tests
+`script-import/` turns a PDF, Word, Final Draft, Fountain or text file into typed blocks
+(scene heading, action, character, parenthetical, dialogue, transition), entirely on the device.
+It reads screenplays, audition sides, sitcom scripts, stage plays and transcripts. Choose **Import**
+at the top of the sidebar, pick a file, and pick who you're playing: the script opens. Anything the
+importer was unsure of is highlighted; editing it or choosing its type clears the highlight. It needs a local server like Tests
 (`python3 speech-lab/serve.py`). The browser debug view is under **Tests → Import**. Tests:
 `node script-import/tests/run.js`. Details and known limitations: [script-import/README.md](script-import/README.md).
 

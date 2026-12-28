@@ -15,8 +15,16 @@
 //       the script; the turn still belongs to the bare name)
 //   dual dialogue -> the two speeches in order (left, then right)
 //   dialogue with no character -> action, so nothing is lost
+//   blocks the importer was unsure of -> turn.check, which the editor highlights until it's edited
 
 import { guessMyCharacter } from './model.js';
+
+/** The script's name: its title page, unless that's software leftovers, else a tidied file name. */
+export function scriptTitle(result, fileName = '') {
+  const title = (result.title || '').replace(/^Microsoft Word - /i, '').replace(/\.(?:docx?|pdf|fdx|fountain|txt)$/i, '').trim();
+  if (title && !/^(?:untitled|document|script|final draft)\s*\d*$/i.test(title)) return title;
+  return fileName.replace(/\.[^.]+$/, '').replace(/[_\s]+/g, ' ').trim() || 'Imported script';
+}
 
 export function toRehearsalScript(result, { title, meCharacter, id } = {}) {
   const me = (meCharacter || guessMyCharacter(result) || 'ME').toUpperCase();
@@ -26,7 +34,12 @@ export function toRehearsalScript(result, { title, meCharacter, id } = {}) {
   const flush = () => {
     if (!speech) return;
     const { turn, parts } = speech;
+    if (!parts.length && speech.check) {
+      // A name with nothing under it: keep the text where it can be fixed rather than drop it.
+      turns.push({ who: 'action', text: turn.character, check: true });
+    }
     if (parts.length) {
+      if (speech.check) turn.check = true;
       if (speech.leadingBeat) turns.push({ who: 'beat', duration: 2 });
       turn.text = parts.join(' ');
       turns.push(turn);
@@ -41,9 +54,10 @@ export function toRehearsalScript(result, { title, meCharacter, id } = {}) {
       const who = b.text === me ? 'me' : 'them';
       const turn = { who, character: b.text, text: '', audio: null };
       if (b.meta.extensions?.length) turn.extensions = [...b.meta.extensions];
-      speech = { turn, parts: [], pendingBeat: false, leadingBeat: false };
+      speech = { turn, parts: [], pendingBeat: false, leadingBeat: false, check: b.review };
       continue;
     }
+    if (speech && b.review) speech.check = speech.check || b.type === 'dialogue' || b.type === 'parenthetical';
     if (speech && b.type === 'dialogue') {
       if (speech.pendingBeat) {
         speech.parts.push('(beat)');
@@ -61,9 +75,7 @@ export function toRehearsalScript(result, { title, meCharacter, id } = {}) {
       continue;
     }
     flush();
-    if (b.type === 'scene_heading') turns.push({ who: 'heading', text: b.text });
-    else if (b.type === 'action' || b.type === 'transition') turns.push({ who: 'action', text: b.text });
-    else if (b.type === 'dialogue' || b.type === 'parenthetical') turns.push({ who: 'action', text: b.text });
+    turns.push({ who: b.type === 'scene_heading' ? 'heading' : 'action', text: b.text, ...(b.review ? { check: true } : {}) });
   }
   flush();
 

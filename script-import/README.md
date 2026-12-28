@@ -1,8 +1,7 @@
 # Script import
 
-Imports a screenplay (PDF, Fountain or Final Draft `.fdx`) into typed blocks, entirely on the
-device: no network calls, no paid services. A first pass: there's a debug view, not a polished
-review UI.
+Imports a script (PDF, Word `.docx`, Final Draft `.fdx`, Fountain or plain text) into typed blocks,
+entirely on the device: no network calls, no paid services.
 
 ## Run it
 
@@ -16,14 +15,20 @@ node script-import/tests/run.js stitch     # only tests whose file or name conta
 The end-to-end PDF tests (`tests/pdf.test.js`) need Node 20+ for pdf.js and are skipped on older
 Node with a note; everything else, including the classifier and page-break stitching, runs on 16.
 
+**Accuracy** (Node 20+), scored against answer keys in 18 formats:
+
+```sh
+node script-import/bench/run.js                 # every file
+node script-import/bench/run.js sides --diff    # matching files, with what came out wrong
+```
+
+It also scores anything in `fixtures/real/` that has an answer key (`my-script.json`, same shape as
+`bench/files/*.json`) beside it. `bench/make_bench.py` writes the files.
+
 **In the app:** run `python3 speech-lab/serve.py` from the repository root, open
-<http://localhost:8000/> and choose **Import** in the sidebar.
-1. The file picker opens. Choosing a file opens the import pane, like the teleprompter's.
-2. In the pane: the script name, then **You** (the character you play), then the blocks. **You**
-   is preselected with a best guess: a character named ME or YOU, otherwise whoever has the most
-   dialogue by word count.
-3. **Import** creates the script and opens it. The close button or Escape exits, after you
-   confirm.
+<http://localhost:8000/>, choose **Import** in the sidebar and pick a file. The pane asks who you're
+playing, and picking a name saves the script and opens it. Blocks that need review arrive with
+`turn.check`, which the editor highlights until the block is edited or its type is chosen.
 
 Open <http://localhost:8000/> and choose **Tests → Import** for the browser debug view.
 
@@ -110,8 +115,9 @@ script (editable in the character field); the line still belongs to the bare nam
    left speech then a right speech (flagged `dual_dialogue`). If the columns run together, the
    region is kept as raw text and flagged `dual_dialogue_unparsed` rather than guessed.
 
-Rulesets are pluggable: `parseLayout(pages, { ruleset })` takes any `{ id, name, classify(rows,
-ctx) }`, so a stage-play ruleset can be added beside `rulesets/screenplay.js`.
+When the indents mean nothing (names on the same row as their lines, or speeches at the left margin),
+`rulesets/plain.js` reads the script from its words and line breaks instead. That covers stage plays,
+transcripts and text pasted from a PDF. `parseLayout(pages, { ruleset })` overrides the choice.
 
 ## Files
 
@@ -119,12 +125,13 @@ ctx) }`, so a stage-play ruleset can be added beside `rulesets/screenplay.js`.
 |---|---|
 | `src/` | The parser. No DOM, no UI; runs in browsers and Node |
 | `src/index.js` | `importScript`, `detectFormat`, re-exports |
-| `src/fountain.js`, `src/fdx.js` | Fountain and Final Draft importers, same block model |
+| `src/fountain.js`, `src/fdx.js`, `src/docx.js`, `src/plain-text.js` | Fountain, Final Draft, Word and text importers, same block model |
+| `bench/` | The accuracy benchmark: files, answer keys and the scorer |
 | `src/edit.js` | `retypeBlock`, `acceptBlock`, `deleteBlock`: manual corrections, recomputing everything that depends on them |
 | `tests/` | `run.js` (a tiny harness for Node 16+) and the `*.test.js` files |
 | `test-support/synthetic.js` | Builds synthetic screenplay pages and minimal PDFs for tests and fixtures |
 | `fixtures/` | Synthetic fixtures and the generator; `real/` for your own scripts |
-| `review-ui.js`, `review.css` | The review UI (character list, block table, edit controls, Undo), shared by the app's import pane and the debug view |
+| `review-ui.js`, `review.css` | File reading for the app, and the debug view's block table |
 | `debug.js`, `debug.css` | Browser debug view embedded in Tests |
 | `cli.js`, `node-pdfjs.js` | Command-line debug view |
 
@@ -136,8 +143,11 @@ dependencies.
 - **No OCR.** Scanned PDFs (no text layer) are detected, flagged and skipped. The Vision
   framework isn't available in a browser. tesseract.js (Apache-2.0) could be added later as an
   on-device fallback, at the cost of roughly 15 MB of language data.
-- **Tested on synthetic scripts only.** Real PDFs from different software will turn up cases the
-  rules don't cover yet; that's what the debug view is for.
+- **Tested on generated scripts only.** The benchmark covers 18 layouts, but two scenes. Real files
+  will turn up cases the rules don't cover yet.
+- **`.pages`, `.doc` and `.rtf`** aren't read; the app says to save them as a PDF.
+- **Text with no blank lines and no indents** is split by line length, which can put a short stage
+  direction at the end of the speech before it.
 - **Title page detection is heuristic.** Page 1 is treated as a title page when it has no scene
   heading and either looks centred or contains "written by", "draft" and so on.
 - **Dual dialogue.** Assumes Final Draft-style columns; other layouts may come out as
@@ -148,13 +158,9 @@ dependencies.
   (flagged when the indent matches nothing).
 - **Not supported:**
   - Shots, inserts, and "INTERCUT" as distinct types (they import as headings or action).
-  - Stage-play formats (the ruleset is pluggable, but there's only the screenplay one).
   - Non-English headings (INT./EXT. only).
 - **Mapping into Rehearsal.**
   - Transitions become action, because the app has no transition type.
   - Parentheticals other than beats are stored but not shown.
   - Reader lines arrive without recordings.
 - **Node.** The CLI and the PDF tests need Node 20+, because of pdf.js 4.
-- **Review is basic.** Types can be changed, confirmed or deleted, but block text can't be edited
-  and blocks can't be split, merged or reordered before importing. Do that in the editor after
-  importing.

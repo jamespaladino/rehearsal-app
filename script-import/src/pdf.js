@@ -26,7 +26,9 @@ export async function readPdfPages(data, pdfjs) {
       const items = [];
       for (const it of content.items) {
         if (typeof it.str !== 'string' || !it.str) continue;
-        const [, , c, d, e, f] = it.transform;
+        const [a, b, c, d, e, f] = it.transform;
+        // Diagonal or vertical text is a watermark or a margin stamp, never part of the script.
+        if (Math.abs(b) > Math.abs(a) * 0.1 && page.rotate % 180 === 0) continue;
         const [x, y] = vp.convertToViewportPoint(e, f);
         items.push({ str: it.str, x, y, w: it.width, size: Math.hypot(c, d) || it.height || 12 });
       }

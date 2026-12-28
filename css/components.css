@@ -489,7 +489,7 @@
 }
 
 /* ---- Import flow pane (opened after choosing a file from the sidebar's Import) ---- */
-/* Same frame as the play pane: header (with Cancel and Import), then a scrolling body. */
+/* Same frame as the play pane: header (with Cancel), then a scrolling body. */
 
 .import-pane-title {
   display: flex;
@@ -517,19 +517,6 @@
   overflow-y: auto;
 }
 
-.import-pane-body {
-  box-sizing: border-box;
-  flex: 1;
-  width: 100%;
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 28px var(--main-gutter) 32px;
-}
-
-.import-pane-body:has(> #importContent.hidden) {
-  display: none;
-}
-
 .import-read-state {
   display: grid;
   flex: 1;
@@ -550,38 +537,33 @@
   margin-bottom: 20px;
 }
 
-#importTitle {
-  max-width: 480px;
+/* "Who are you playing?": one full-width button per character. */
+.import-who {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(400px + 2 * var(--main-gutter));
+  margin: 0 auto;
+  padding: 28px var(--main-gutter) 32px;
 }
 
-/* Script name and You: stacked on small screens, two columns from 768px (shadcn's md),
-   like shadcn's "grid grid-cols-2 gap-4" inside a FieldGroup. Gap matches FieldGroup. */
-.import-fields-row {
+.import-who-title {
+  margin: 0 0 16px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.import-roles {
   display: grid;
-  gap: 20px;
-}
-
-@media (min-width: 768px) {
-  .import-fields-row {
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-  }
-}
-
-/* Blocks legend with Undo and the All / Review toggle beside it. */
-.import-section-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
   gap: 8px;
 }
 
-.import-section-head > .field-legend {
-  margin: 0;
+.import-role {
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
 }
 
-.import-table-wrap {
-  overflow-x: auto;
+.import-role .muted {
+  flex: none;
+  font-weight: 400;
 }
-

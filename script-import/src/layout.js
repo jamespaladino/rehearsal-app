@@ -42,6 +42,7 @@ export function buildRows(pages) {
       items.push({ str, x, right: x + str.length * cw, y: it.y, size: it.size || 12, cw });
     }
     items.sort((a, b) => a.y - b.y || a.x - b.x);
+    dropOverprints(items);
     // Group into rows: items whose baselines are within 40% of the font size.
     const pageRows = [];
     for (const it of items) {
@@ -82,6 +83,18 @@ function lineHeight(rows, size) {
     if (g >= size * 0.75 && (best === null || g < best)) best = g;
   }
   return best && best < size * 2.5 ? best : size;
+}
+
+/**
+ * Bold and shadowed text is sometimes drawn twice, a hair apart, which would read as "ANNA ANNA".
+ * Keeps the first of any items with the same text in (nearly) the same place.
+ */
+function dropOverprints(items) {
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length && items[j].y - items[i].y <= items[i].size * 0.2; j++) {
+      if (items[j].str === items[i].str && Math.abs(items[j].x - items[i].x) < items[i].cw * 0.5) items.splice(j--, 1);
+    }
+  }
 }
 
 /** Joins a row's segments into one string (used when a row isn't treated as columns). */

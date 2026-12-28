@@ -529,8 +529,10 @@ const BLOCK_TYPES=[
 // onChange(becameLine): becameLine is true when a non-dialogue block was turned into a line.
 function turnIntoOptions(t,onChange){
   return BLOCK_TYPES.map(type=>({label:type.label,icon:type.icon,checked:type.is(t),onSelect:()=>{
-    if(type.is(t))return;
-    rememberScriptEdit();type.apply(t);onChange(isLine(t));
+    if(type.is(t)&&!t.check)return;
+    rememberScriptEdit();delete t.check;
+    const wasLine=isLine(t);if(!type.is(t))type.apply(t);
+    onChange(!wasLine&&isLine(t));
   }}));
 }
 // Tooltips: any element with data-tooltip shows one on mouse hover or keyboard focus.
@@ -651,10 +653,9 @@ function openModal(type,s){
     rename:{title:'Rename script',message:'Choose a new name for this script.',label:'Script name',value:s.title||'',confirm:'Save'},
     character:{title:'Rename character',message:'Every line by '+s.name+' will use the new name.',label:'Character name',value:s.name,confirm:'Save'},
     delete:{title:'Delete script?',message:`Delete “${s.title||'Untitled'}” and all its recordings? This cannot be undone.`,confirm:'Delete'},
-    discardImport:{title:'Cancel import?',message:'This script hasn’t been imported yet. Your changes will be lost.',confirm:'Discard import',cancel:'Keep editing'},
     clearStorage:{title:'Clear storage?',message:`Delete ${s.count===1?'your 1 script':`all ${s.count} scripts`} and every recording on this device? Your settings are kept.${window.RehearsalSync?.signedIn?' Your account keeps its copies, and they download again.':' This cannot be undone.'}`,confirm:'Clear storage'},
   }[type];
-  const hasField=!['delete','discardImport','clearStorage'].includes(type);
+  const hasField=!['delete','clearStorage'].includes(type);
   $('modalTitle').textContent=text.title;$('modalMessage').textContent=text.message;
   $('renameFields').classList.toggle('hidden',!hasField);$('renameInput').required=hasField;
   $('renameLabel').textContent=text.label||'';$('renameInput').value=text.value||'';
@@ -669,7 +670,7 @@ function openModal(type,s){
 $('modalCancel').onclick=closeModal;
 $('modalBackdrop').addEventListener('click',e=>{if(e.target===$('modalBackdrop'))closeModal()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modalAction){e.preventDefault();closeModal()}});
-$('modalForm').onsubmit=async e=>{e.preventDefault();if(!modalAction)return;const {type,id}=modalAction;if(type==='discardImport'){closeModal();closeImportPane();return}if(type==='clearStorage'){await clearStorage();return}const btn=$('modalConfirm');btn.disabled=true;try{if(type==='character'){const name=$('renameInput').value.trim().toUpperCase();if(!name){$('modalError').textContent='Enter a character name.';return}const oldName=modalAction.name;closeModal();renameCharacter(oldName,name);return}if(type==='rename'){const title=$('renameInput').value.trim();if(!title){$('modalError').textContent='Enter a script name.';return}if(script?.id===id){await renameOpenScript(title)}else{const r=store().get(id);const saved=await new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});if(!saved)throw new Error('Script no longer exists');saved.title=title;await put(saved)}}else{if(script?.id===id){clearTimeout(saveTimer);script=null;}await saveChain;await del(id);try{if(localStorage.getItem("rehearsal-last-opened")===id)localStorage.removeItem("rehearsal-last-opened")}catch(e){}if(!script){stop();releaseMicrophone();script=null;$('playButton').classList.add('hidden');closePlayPane();$('editor').classList.add('hidden');updateScriptHeader()}}closeModal();await library()}catch(err){$('modalError').textContent=err.message||'Could not save changes.';$('renameFields').classList.remove('hidden')}finally{btn.disabled=false}};
+$('modalForm').onsubmit=async e=>{e.preventDefault();if(!modalAction)return;const {type,id}=modalAction;if(type==='clearStorage'){await clearStorage();return}const btn=$('modalConfirm');btn.disabled=true;try{if(type==='character'){const name=$('renameInput').value.trim().toUpperCase();if(!name){$('modalError').textContent='Enter a character name.';return}const oldName=modalAction.name;closeModal();renameCharacter(oldName,name);return}if(type==='rename'){const title=$('renameInput').value.trim();if(!title){$('modalError').textContent='Enter a script name.';return}if(script?.id===id){await renameOpenScript(title)}else{const r=store().get(id);const saved=await new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});if(!saved)throw new Error('Script no longer exists');saved.title=title;await put(saved)}}else{if(script?.id===id){clearTimeout(saveTimer);script=null;}await saveChain;await del(id);try{if(localStorage.getItem("rehearsal-last-opened")===id)localStorage.removeItem("rehearsal-last-opened")}catch(e){}if(!script){stop();releaseMicrophone();script=null;$('playButton').classList.add('hidden');closePlayPane();$('editor').classList.add('hidden');updateScriptHeader()}}closeModal();await library()}catch(err){$('modalError').textContent=err.message||'Could not save changes.';$('renameFields').classList.remove('hidden')}finally{btn.disabled=false}};
 let activeMenu=null;
 function closeMenu(){if(activeMenu){activeMenu.classList.add('hidden');activeMenu.previousElementSibling?.setAttribute('aria-expanded','false');activeMenu=null}}
 document.addEventListener('click',()=>closeMenu());
@@ -1224,11 +1225,11 @@ async function clearStorage(){
 $('openTests').onclick=openTests;$('openSettings').onclick=openSettings;
 
 // ---- Import flow ----------------------------------------------------------
-// Import in the sidebar opens the file picker. Choosing a file opens the import pane (a full-page
-// pane like the teleprompter's): name the script, pick your character, review the blocks. Import
-// saves it and opens the script; exiting asks first. The importer is script-import/ (ES modules,
-// loaded on first use); review-ui.js renders the character list and the block table.
-let importUi=null,importReview=null,importBusy=false,importRead=null;
+// Import in the sidebar opens the file picker. Choosing a file opens the import pane, which asks one
+// question: who are you playing? Picking a character saves the script and opens it. Anything the
+// importer was unsure of is highlighted in the editor (turn.check), where it can be fixed. The
+// importer is script-import/ (ES modules, loaded on first use).
+let importUi=null,importBusy=false,importRead=null;
 async function loadImportUi(){
   if(!importUi)importUi=await import(new URL('script-import/review-ui.js',document.baseURI).href);
   return importUi;
@@ -1240,78 +1241,71 @@ $('openImport').onclick=()=>{
 };
 $('emptyNewScript').onclick=newScript;
 $('emptyImportScript').onclick=()=>$('openImport').click();
+$('importRetry').onclick=()=>$('openImport').click();
 $('importFile').onchange=e=>{const file=e.target.files[0];if(file)startImport(file)};
 async function startImport(file){
   const read=importRead={};
   if(isBlankNewScript(script))await returnToLibrary();
   if(importRead!==read)return;
   openImportPane(file.name);
-  $('importStatus').textContent=`Reading ${file.name}…`;
-  $('importReadState').classList.remove('hidden');
-  $('importProgress').classList.remove('hidden');
   try{
     const ui=await loadImportUi();
     if(importRead!==read)return;
-    importReview||=ui.createImportReview({characters:$('importCharacters'),selectId:'importMe',blocks:$('importBlocks'),filter:$('importFilter'),confidence:false,onChange:renderImportSummary});
     const result=await ui.readScriptFile(file);
     if(importRead!==read)return;
-    $('importTitle').value=result.title||file.name.replace(/\.[^.]+$/,'');
-    importReview.load(result);
+    if(!result.characters.length)throw new Error(result.warnings[0]||'There’s no text in it.');
+    $('importWarnings').replaceChildren(...result.warnings.map(w=>{const a=el('div');a.className='alert import-warning';a.setAttribute('role','alert');const d=el('div',w);d.className='alert-description';a.append(d);return a}));
+    $('importCharacters').replaceChildren(...result.characters.map(c=>{
+      const b=el('button');b.type='button';b.className='btn btn-outline btn-lg import-role';
+      const name=el('span',c.name);name.className='truncate';
+      const lines=el('span',c.speeches===1?'1 line':`${c.speeches} lines`);lines.className='muted';
+      b.append(name,lines);
+      b.onclick=()=>finishImport(ui.toRehearsalScript(result,{title:ui.scriptTitle(result,file.name),meCharacter:c.name}));
+      return b;
+    }));
     $('importReadState').classList.add('hidden');$('importContent').classList.remove('hidden');
-    $('importConfirm').disabled=!result.blocks.length;
-    $('importTitle').focus({preventScroll:true});
   }catch(err){
     if(importRead!==read)return;
-    console.error(err);$('importStatus').textContent=`Couldn't read ${file.name}: ${err.message}`;
+    console.warn(err);$('importStatus').textContent=`Couldn’t import this. ${err.message}`;
+    $('importRetry').classList.remove('hidden');
   }finally{
     if(importRead===read){importRead=null;$('importProgress').classList.add('hidden')}
   }
 }
-function renderImportSummary(review){
-  const r=review.result;
-  $('importUndo').classList.toggle('hidden',!review.canUndo);
-  // Above the table: how many blocks still need review (hidden when none do).
-  const toReview=r.blocks.filter(b=>b.review).length;
-  $('importReviewAlert').classList.toggle('hidden',!toReview);
-  $('importReviewAlertTitle').textContent=toReview===1?'1 block needs review':`${toReview} blocks need review`;
-  $('importWarnings').replaceChildren(...r.warnings.map(w=>{const a=el('div');a.className='alert import-warning';a.setAttribute('role','alert');const d=el('div',w);d.className='alert-description';a.append(d);return a}));
-}
 function openImportPane(fileName){
   closeMenu();hideTip();
   $('importFileName').textContent=fileName;
-  $('importContent').classList.add('hidden');$('importWarnings').replaceChildren();
-  $('importUndo').classList.add('hidden');$('importConfirm').disabled=true;
+  $('importStatus').textContent='Reading…';
+  $('importReadState').classList.remove('hidden');$('importProgress').classList.remove('hidden');
+  $('importRetry').classList.add('hidden');$('importContent').classList.add('hidden');
   $('importPane').classList.remove('hidden');document.body.style.overflow='hidden';
   $('importPane').querySelector('.import-pane-main').scrollTop=0;
   $('cancelImport').focus({preventScroll:true});
 }
 function closeImportPane(){
+  if(importBusy)return;
   importRead=null;
   $('importPane').classList.add('hidden');
   if($('playPane').classList.contains('hidden'))document.body.style.overflow='';
 }
-// Nothing is saved until Import, so leaving asks first once a file has been read.
-function requestExitImport(){
+$('cancelImport').onclick=closeImportPane;
+async function finishImport(s){
   if(importBusy)return;
-  if($('importContent').classList.contains('hidden')){closeImportPane();return}
-  openModal('discardImport',{});
-}
-$('cancelImport').onclick=requestExitImport;
-$('importUndo').onclick=()=>importReview?.undo();
-$('importConfirm').onclick=async()=>{
-  if(!importReview?.result||importBusy)return;
-  importBusy=true;$('importConfirm').disabled=true;
+  importBusy=true;
   try{
-    const s=importReview.toScript({title:$('importTitle').value.trim()});
     s.lastUsed=Date.now();
     await put(s);
-    closeImportPane();
+    importBusy=false;closeImportPane();
     await openScript(s);
   }catch(err){alert('Could not import: '+err.message)}
-  finally{importBusy=false;$('importConfirm').disabled=false}
-};
-// Escape asks to exit (after an open dialog has handled its own Escape).
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!modalAction&&!$('importPane').classList.contains('hidden')){e.preventDefault();requestExitImport()}});
+  finally{importBusy=false}
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!modalAction&&!$('importPane').classList.contains('hidden')){e.preventDefault();closeImportPane()}});
+// Editing a highlighted block, or choosing its type (even the same one), settles it.
+$('turns').addEventListener('input',e=>{
+  const div=e.target.closest('.turn'),t=renderedBlocks.get(div)?.turn;
+  if(t?.check){delete t.check;div.classList.remove('needs-check');queueSave()}
+});
 function showHome(){stop();$('scriptHeading').textContent=script.title||'Untitled script';$('scriptHome').classList.remove('hidden');$('workspace').classList.add('hidden')}
 function enterMode(m){$('scriptHome').classList.add('hidden');$('workspace').classList.remove('hidden');setMode(m)}
 $('home').onclick=()=>{script.title=$('title').value.trim()||'Untitled script';showHome()};$('enterRecord').onclick=()=>enterMode('record');$('enterPlay').onclick=()=>enterMode('play');
@@ -1871,7 +1865,7 @@ function render(){
   const scroller=scriptScroller(),savedScroll=scroller.scrollTop;
   hideTip();closeBlockMenu();root.replaceChildren();
   script.turns.forEach((t,i)=>{
-    const div=el('div');div.className='turn'+(t.who==='beat'?' beat':'');div.dataset.who=t.who;
+    const div=el('div');div.className='turn'+(t.who==='beat'?' beat':'')+(t.check?' needs-check':'');div.dataset.who=t.who;
     const tools=el('div');tools.className='margin-tools';
     const add=el('button');add.type='button';add.className='btn btn-ghost btn-icon-lg block-add';add.setAttribute('aria-haspopup','true');add.setAttribute('aria-expanded','false');add.append(icon('plus'));setTip(add,'Insert');add.setAttribute('aria-label','Insert');
     const dots=el('button');dots.type='button';dots.className='btn btn-ghost btn-icon-lg block-grip';dots.setAttribute('aria-haspopup','true');dots.append(icon('grip-vertical'));setTip(dots,'Drag to move, click to open menu');dots.setAttribute('aria-label','Options');dots.setAttribute('aria-expanded','false');

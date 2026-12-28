@@ -6,15 +6,15 @@ import { cleanRows } from './clean.js';
 import { finalize, makeBlock, addFlag } from './model.js';
 import { isSceneHeading } from './text.js';
 import { screenplay } from './rulesets/screenplay.js';
+import { plain, classifyPlain, shapeOf, stackedCue } from './rulesets/plain.js';
 
 export const RULESETS = { screenplay };
 
 /**
  * pages: [{ width, height, items: [{ str, x, y, w?, size? }], hasImages? }]  (y from the top)
- * options.ruleset: a ruleset object (default: screenplay)
+ * options.ruleset: a ruleset object (default: screenplay, or plain when the indents mean nothing)
  */
 export function parseLayout(pages, options = {}) {
-  const ruleset = options.ruleset || screenplay;
   const warnings = [];
   const { rows: allRows, charWidth, lineHeight } = buildRows(pages);
 
@@ -29,11 +29,13 @@ export function parseLayout(pages, options = {}) {
   }
 
   // Title page: the first page when it has no scene heading and looks like a cover.
-  const { title, rows: bodyRows } = stripTitlePage(allRows, pages);
+  const { title, rows: bodyRows } = stripTitlePage(allRows, pages, lineHeight);
 
   const { rows, removed, leftMargin } = cleanRows(bodyRows, pages);
   const ctx = { leftMargin, charWidth, lineHeight, pages };
-  const { blocks, warnings: rulesetWarnings = [] } = ruleset.classify(rows, ctx);
+  const lines = plainLines(rows, lineHeight);
+  const ruleset = options.ruleset || (indentsMeanNothing(lines) ? plain : screenplay);
+  const { blocks, warnings: rulesetWarnings = [] } = ruleset === plain ? classifyPlain(lines) : ruleset.classify(rows, ctx);
   warnings.push(...rulesetWarnings);
 
   // A marker block per scanned page, so the gap is visible in the block list.
@@ -49,12 +51,44 @@ export function parseLayout(pages, options = {}) {
   return result;
 }
 
+function plainLines(rows, lineHeight) {
+  return rows.map((r, i) => {
+    const prev = rows[i - 1];
+    return { text: rowText(r), x: r.segments[0].x, page: r.page, gap: !prev || prev.page !== r.page || r.y - prev.y > lineHeight * 1.25 };
+  });
+}
+
+/**
+ * True for plays and transcripts: names share a row with their lines, or stand above speeches set
+ * at the page's left margin (a screenplay's speeches are always set in from its action).
+ */
+function indentsMeanNothing(lines) {
+  const { inline, stacked } = shapeOf(lines);
+  if (inline >= 3 && inline > stacked) return true;
+  const starts = [];
+  lines.forEach((l, i) => {
+    let next = lines[i + 1];
+    if (next && next.text.startsWith('(') && !next.gap) next = lines[i + 2];
+    if (stackedCue(l.text) && next && !next.gap && !stackedCue(next.text)) starts.push(next.x);
+  });
+  if (starts.length < 3) return false;
+  const left = Math.min(...lines.map((l) => l.x));
+  return starts.filter((x) => x - left < 0.15 * IN).length >= starts.length * 0.7;
+}
+
 const round = (n) => Math.round(n * 100) / 100;
 
-function stripTitlePage(rows, pages) {
+function stripTitlePage(rows, pages, lineHeight) {
   if (pages.length < 2) return { title: null, rows };
   const first = rows.filter((r) => r.page === 1);
   if (!first.length || first.some((r) => isSceneHeading(rowText(r)))) return { title: null, rows };
+  // A page of dialogue isn't a cover, even when nothing on it looks like a scene heading (audition
+  // sides often start mid-scene). Two names with a line right under them is enough to tell.
+  const spoken = first.filter((r, i) => {
+    const next = first[i + 1];
+    return next && stackedCue(rowText(r)) && next.y - r.y <= lineHeight * 2.5 && /\p{Ll}/u.test(rowText(next)) && !/\bby$/i.test(rowText(r));
+  }).length;
+  if (spoken >= 2 || first.reduce((n, r) => n + rowText(r).split(/\s+/).length, 0) > 150) return { title: null, rows };
   const width = pages[0].width || 612;
   const texts = first.map(rowText);
   const centred = first.filter((r) => {

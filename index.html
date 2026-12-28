@@ -88,7 +88,7 @@
         </li>
         <li class="sidebar-menu-item">
           <button id="openImport" class="sidebar-menu-button" type="button"><i data-lucide="arrow-down-to-line"></i><span>Import</span></button>
-          <input id="importFile" type="file" accept=".pdf,.fountain,.spmd,.fdx,.txt,application/pdf" hidden>
+          <input id="importFile" type="file" accept=".pdf,.docx,.fdx,.fountain,.spmd,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden>
         </li>
         <li class="sidebar-menu-item">
           <button id="openTests" class="sidebar-menu-button" type="button"><i data-lucide="flask-conical"></i><span>Tests</span></button>
@@ -387,7 +387,8 @@
     </div>
   </div>
 
-  <!-- Import flow: opens after a file is chosen from the sidebar's Import. -->
+  <!-- Import flow: opens after a file is chosen from the sidebar's Import. Picking a character
+       saves the script and opens it. -->
   <div id="importPane" class="play-pane import-pane hidden" role="dialog" aria-modal="true" aria-labelledby="importPaneTitle">
     <header class="play-pane-header">
       <div class="import-pane-title">
@@ -396,7 +397,6 @@
       </div>
       <div class="play-pane-actions import-pane-actions">
         <button id="cancelImport" class="btn btn-outline btn-lg" type="button">Cancel</button>
-        <button id="importConfirm" class="btn btn-default btn-lg" type="button" disabled>Import</button>
       </div>
     </header>
     <div class="import-pane-main">
@@ -405,50 +405,12 @@
         <div id="importProgress" class="progress-track" data-slot="progress-track" role="progressbar" aria-label="Reading script">
           <div class="progress-indicator" data-slot="progress-indicator"></div>
         </div>
+        <button id="importRetry" class="btn btn-default btn-lg hidden" type="button">Choose another file</button>
       </div>
-      <div class="import-pane-body">
-        <div id="importContent" class="hidden">
-          <div id="importWarnings"></div>
-          <!-- Same style as the teleprompter's unrecorded-lines alert. -->
-          <div id="importReviewAlert" class="alert alert-destructive import-warning hidden" role="alert">
-            <i data-lucide="circle-exclamation-point"></i>
-            <div id="importReviewAlertTitle" class="alert-title"></div>
-            <div class="alert-description">They’re highlighted in the table. Choose Review to see only those.</div>
-          </div>
-          <!-- shadcn Field components (css/shadcn.css). -->
-          <div class="field-group">
-            <!-- Script name and You side by side from 768px (shadcn's md breakpoint). -->
-            <div class="import-fields-row">
-              <div class="field">
-                <label for="importTitle" class="field-label">Script name</label>
-                <input id="importTitle" maxlength="200" autocomplete="off">
-              </div>
-              <div class="field">
-                <label for="importMe" class="field-label">You</label>
-                <div id="importCharacters" class="import-characters"></div>
-                <p class="field-description">The character you'll play. Everyone else is read by the reader.</p>
-              </div>
-            </div>
-            <section class="field-set" aria-labelledby="importBlocksTitle">
-              <div class="import-section-head">
-                <h2 id="importBlocksTitle" class="field-legend" data-variant="label">Blocks</h2>
-                <div class="import-tools">
-                  <button id="importUndo" class="btn btn-ghost btn-lg hidden" type="button"><i data-lucide="undo-2" data-icon="inline-start"></i>Undo</button>
-                  <div id="importFilter" class="toggle-group" data-spacing="0" role="group" aria-label="Show blocks">
-                    <button class="toggle toggle-outline" type="button" data-filter="all" aria-pressed="true">All</button>
-                    <button class="toggle toggle-outline" type="button" data-filter="review" aria-pressed="false">Review</button>
-                  </div>
-                </div>
-              </div>
-              <div class="import-table-wrap">
-                <table class="import-blocks">
-                  <thead><tr><th>#</th><th>Page</th><th>Text</th><th>Type</th><th><span class="sr-only">Actions</span></th></tr></thead>
-                  <tbody id="importBlocks"></tbody>
-                </table>
-              </div>
-            </section>
-          </div>
-        </div>
+      <div id="importContent" class="import-who hidden">
+        <div id="importWarnings"></div>
+        <h2 id="importWhoTitle" class="import-who-title">Who are you playing?</h2>
+        <div id="importCharacters" class="import-roles" role="group" aria-labelledby="importWhoTitle"></div>
       </div>
     </div>
   </div>
@@ -659,7 +621,7 @@
       <i data-lucide="file-up"></i>
       <span><strong>Choose a script</strong> or drop it here</span>
       <span class="muted">.pdf, .fountain, .fdx, .txt</span>
-      <input id="file" type="file" accept=".pdf,.fountain,.spmd,.fdx,.txt,application/pdf" hidden>
+      <input id="file" type="file" accept=".pdf,.docx,.fdx,.fountain,.spmd,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden>
     </label>
 
     <p id="status" class="muted" role="status"></p>

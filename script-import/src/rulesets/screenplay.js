@@ -12,10 +12,10 @@
 //   4. Stitch dialogue across page breaks ((MORE) + "NAME (CONT'D)"), merge wrapped lines into
 //      blocks, and split dual dialogue into left/right columns.
 
-import { PT_PER_INCH as IN, rowText } from '../layout.js';
+import { PT_PER_INCH as IN, rowText, median } from '../layout.js';
 import { clusterX } from '../cluster.js';
 import { makeBlock, addFlag } from '../model.js';
-import { isCueCaps, isAllCaps, isSceneHeading, splitSceneNumber, isTransitionText, isMore, isContd, parseCue, clean } from '../text.js';
+import { isCueCaps, isAllCaps, isSceneHeading, splitSceneNumber, isTransitionText, isActHeading, isMore, isContd, parseCue, clean } from '../text.js';
 
 // Standard indents, in inches from the left margin (action at 1.5" on the page). Priors only.
 export const PRIORS = { action: 0, dialogue: 1.0, parenthetical: 1.6, character: 2.2, transition: 4.5 };
@@ -55,7 +55,8 @@ function classify(rows, ctx) {
 
   // ---- 2. Learn indents and map them to roles -----------------------------------------------
   const rightEdge = Math.max(...lines.map((l) => l.right), leftMargin + 6 * IN);
-  const { roleOf, centers, clusterConfidence } = mapRoles(lines, leftMargin, lineHeight, rightEdge);
+  const speechGap = speechSpacing(lines, leftMargin, lineHeight);
+  const { roleOf, centers, clusterConfidence } = mapRoles(lines, leftMargin, speechGap, rightEdge);
 
   // ---- 3. Classify each line -----------------------------------------------------------------
   const out = []; // blocks in order
@@ -66,7 +67,7 @@ function classify(rows, ctx) {
   let parenOpen = false;
   let stitchNext = false; // the next dialogue continues the speech from the previous page
 
-  const startsNewParagraph = (l) => !prev || l.page !== prev.page || l.y - prev.y > lineHeight * 1.6;
+  const startsNewParagraph = (l, type) => !prev || l.page !== prev.page || l.y - prev.y > (type === 'dialogue' || type === 'parenthetical' ? speechGap : lineHeight) * 1.6;
 
   for (const it of items) {
     if (it.kind === 'dual') {
@@ -81,7 +82,7 @@ function classify(rows, ctx) {
     const newPage = prev && l.page !== prev.page;
     if (newPage) lastLineOfPage = prev;
     // A blank line ends a speech (screenplays never leave blank lines inside one).
-    if (prev && l.page === prev.page && l.y - prev.y > lineHeight * 1.6) { speech = null; parenOpen = false; }
+    if (prev && l.page === prev.page && l.y - prev.y > speechGap * 1.6) { speech = null; parenOpen = false; }
 
     // (MORE): remember the speaker; the continuation on the next page joins this speech.
     if (isMore(l.text)) {
@@ -114,6 +115,8 @@ function classify(rows, ctx) {
       const atAction = role.name === 'action' || Math.abs(l.x - centers.action) < 0.3 * IN;
       block = makeBlock('scene_heading', heading, atAction ? 0.97 : 0.7, { page: l.page, meta: { sceneNumber: l.sceneNumber || sceneNumber || undefined } });
       speech = null;
+    } else if (isActHeading(text) && !speech) {
+      block = makeBlock('scene_heading', text, 0.9, { page: l.page });
     } else if (isTransitionText(text) && (role.name === 'transition' || l.right >= rightEdge - 0.4 * IN || role.name === 'action')) {
       block = makeBlock('transition', text, role.name === 'action' && !/^FADE IN/.test(text) ? 0.75 : 0.95, { page: l.page });
       speech = null;
@@ -122,7 +125,7 @@ function classify(rows, ctx) {
       parenOpen = !/\)\s*$/.test(text);
     } else if (cue && role.name === 'character' && isCueCaps(text)) {
       const next = nextLine(items, it);
-      const followed = next && (next.page !== l.page || next.y - l.y <= lineHeight * 1.6) && ['dialogue', 'parenthetical'].includes(roleOf(next).name);
+      const followed = next && (next.page !== l.page || next.y - l.y <= speechGap * 1.6) && ['dialogue', 'parenthetical'].includes(roleOf(next).name);
       block = makeBlock('character', cue.name, (followed ? 0.95 : 0.5) * base, { page: l.page, meta: { extensions: cue.extensions } });
       if (!followed) addFlag(block, 'no_dialogue');
       speech = { name: cue.name, extensions: cue.extensions };
@@ -152,7 +155,7 @@ function classify(rows, ctx) {
 
     // Merge wrapped lines into the previous block of the same kind.
     const last = out[out.length - 1];
-    const sameParagraph = last && !startsNewParagraph(l) && !newPage;
+    const sameParagraph = last && !startsNewParagraph(l, block.type) && !newPage;
     const continuesAcrossPage = last && stitchNext && last.type === 'dialogue' && block.type === 'dialogue';
     const actionAcrossPage = last && newPage && lastLineOfPage && last.type === 'action' && block.type === 'action'
       && !/[.!?:"')\]]$/.test(last.text) && /^[a-z]/.test(block.text);
@@ -179,12 +182,24 @@ function classify(rows, ctx) {
 
 // ---- Role mapping ---------------------------------------------------------------------------
 
+const cueLike = (l) => !!parseCue(l.text) && isCueCaps(l.text) && !isSceneHeading(l.text) && !isTransitionText(l.text) && !isActHeading(l.text);
+
+/** The line spacing inside speeches: usually the document's own, but sitcoms double-space them. */
+function speechSpacing(lines, leftMargin, lineHeight) {
+  const gaps = [];
+  for (let i = 1; i < lines.length; i++) {
+    const [a, b] = [lines[i - 1], lines[i]];
+    if (a.page === b.page && cueLike(a) && a.x > b.x && b.x > leftMargin + 0.4 * IN) gaps.push(b.y - a.y);
+  }
+  const typical = gaps.length ? median(gaps) : lineHeight;
+  return typical > lineHeight * 1.6 && typical < lineHeight * 2.5 ? typical : lineHeight;
+}
+
 function mapRoles(lines, leftMargin, lineHeight, rightEdge) {
   // Keep clusters with a few lines, and single lines that sit near a standard indent (short
   // documents may have just one parenthetical). Anything else is "unclustered".
   const nearPrior = (c) => ROLES.some((r) => Math.abs((c.center - leftMargin) / IN - PRIORS[r]) <= 0.3);
   const clusters = clusterX(lines.map((l) => ({ x: l.x, ref: l })), 6).filter((c) => c.count >= Math.max(2, lines.length * 0.01) || nearPrior(c));
-  const cueLike = (l) => !!parseCue(l.text) && isCueCaps(l.text) && !isSceneHeading(l.text) && !isTransitionText(l.text);
   const index = new Map(lines.map((l, i) => [l, i]));
 
   const scored = clusters.map((c) => {

@@ -1,0 +1,84 @@
+{
+"blocks": [
+{
+"type": "dialogue",
+"text": "You're holding up the line.",
+"who": null
+},
+{
+"type": "action",
+"text": "June turns. Doesn't scream. Considers it.",
+"who": null
+},
+{
+"type": "character",
+"text": "JUNE",
+"who": "JUNE"
+},
+{
+"type": "parenthetical",
+"text": "(to the agent)",
+"who": "JUNE"
+},
+{
+"type": "dialogue",
+"text": "Do you have two seats, but very far apart?",
+"who": "JUNE"
+},
+{
+"type": "character",
+"text": "GATE AGENT #2",
+"who": "GATE AGENT #2"
+},
+{
+"type": "dialogue",
+"text": "I have 11A and 34F.",
+"who": "GATE AGENT #2"
+},
+{
+"type": "character",
+"text": "WES",
+"who": "WES"
+},
+{
+"type": "dialogue",
+"text": "Perfect. Listen. I got as far as the car park. I sat in the car, and I thought, if she turns up I'll go in, and if she doesn't I'll never have to tell anyone I was sitting in the car. And then you ran past. In the dress. Quite fast, actually. I was impressed. So I followed you, which I realise sounds worse out loud than it did at the time.",
+"who": "WES"
+},
+{
+"type": "character",
+"text": "JUNE",
+"who": "JUNE"
+},
+{
+"type": "dialogue",
+"text": "You were in the car park.",
+"who": "JUNE"
+},
+{
+"type": "character",
+"text": "WES",
+"who": "WES"
+},
+{
+"type": "dialogue",
+"text": "Level 3.",
+"who": "WES"
+},
+{
+"type": "parenthetical",
+"text": "(beat)",
+"who": "WES"
+},
+{
+"type": "dialogue",
+"text": "I had the ticket validated.",
+"who": "WES"
+},
+{
+"type": "transition",
+"text": "SMASH CUT TO:",
+"who": null
+}
+]
+}
