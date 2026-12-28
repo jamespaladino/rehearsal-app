@@ -329,7 +329,6 @@
 /* ---- Mobile: main menu along the bottom, script list over the page ------- */
 
 .mobile-nav,
-.scripts-title,
 #backToScripts {
   display: none;
 }
@@ -425,21 +424,21 @@
     display: inline-flex;
   }
 
-  .scripts-title {
-    display: block;
-    margin: 0;
-    color: var(--foreground);
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 32px;
-  }
-
   /* On the Scripts page these are in the bottom menu. */
   #openSidebar,
-  .sidebar-brand,
   .sidebar-buttons,
   .sidebar-pages {
     display: none;
+  }
+
+  /* The first heading's text sits as far below the header as a script's first line does. */
+  .sidebar-top {
+    margin-bottom: 0;
+  }
+
+  .sidebar-library {
+    margin: 0;
+    padding: 22px 0 20px;
   }
 
   /* The script list: taller rows that stay plain when tapped or open. */
@@ -463,18 +462,12 @@
   .app-main {
     position: fixed;
     top: var(--app-viewport-top, 0px);
-<<<<<<< ours
     /* Sideways, keep clear of the notch. */
     right: env(safe-area-inset-right);
     left: env(safe-area-inset-left);
-    height: calc(var(--app-viewport-height, 100dvh) - var(--mobile-nav-height));
-=======
-    right: 0;
-    left: 0;
     /* Ends exactly where the menu starts. While the keyboard is open, js/app.js sets a height instead. */
     bottom: var(--mobile-nav-height);
     height: var(--app-viewport-height, auto);
->>>>>>> theirs
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
