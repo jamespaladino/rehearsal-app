@@ -507,10 +507,10 @@
     border-radius: var(--radius-lg);
   }
 
-  /* Pulled left so the arrow, not the button's padding, lines up with the page edge. */
+  /* Pulled left so the chevron, not the space around it, lines up with the page edge. */
   #backToScripts {
     display: inline-flex;
-    margin-left: -10px;
+    margin-left: -14px;
   }
 
   .scripts-title {
