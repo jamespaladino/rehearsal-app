@@ -14,7 +14,7 @@
 // Uses the same preprocessing (audio.js), adapters and cue matcher (cue.js) as the rest of the lab.
 
 import { Chunker, MODEL_RATE, openMicrophone, concat, suggestSpeechEnd } from './audio.js';
-import { autoCue, TranscriptState } from './cue.js';
+import { LineListener } from './cue.js';
 import { getScript, linesOf } from './scripts.js';
 
 const $ = (id) => document.getElementById(id);
@@ -227,15 +227,22 @@ export function setupFullRun(deps) {
   async function listenFor(t, i) {
     const s = deps.settings();
     const mode = $('runMatch').value;
-    const cue = autoCue(t.text, s.cueWords);
     const a = run.adapter;
+    const line = new LineListener(t.text, { cueWords: s.cueWords, threshold: s.fuzzyThreshold, mode, engine: a });
+    const { cue, transcript } = line;
     await run.pendingFlush; // let the previous line's recognition drain first
     if (run.stopped) return null;
-    await a.reset();
-    const transcript = new TranscriptState();
+    await a.reset(line.words);
     const parts = [];
     let received = 0;
-    const chunker = new Chunker(Math.round((MODEL_RATE * s.chunkMs) / 1000), (c) => a.feed(c));
+    let fed = 0;
+    let advance = () => {};
+    const chunker = new Chunker(Math.round((MODEL_RATE * s.chunkMs) / 1000), (c) => {
+      if (!run.listening) return;
+      a.feed(c);
+      fed += c.length;
+      if (line.passed(fed / MODEL_RATE)) advance();
+    });
     deps.renderTranscript($('runHeard'), transcript, cue, s.fuzzyThreshold);
     status(`Listening for your line… cue: “${cue}”`);
 
@@ -260,14 +267,15 @@ export function setupFullRun(deps) {
       };
       a.onResult = (ev) => {
         if (done) return;
-        transcript.apply(ev);
-        const m = deps.renderTranscript($('runHeard'), transcript, cue, s.fuzzyThreshold);
-        const hit = mode === 'exact' ? m.exact : (m.exact.matched ? m.exact : m.fuzzy);
-        if (!hit.matched) return;
+        const heard = line.hear(ev);
+        deps.renderTranscript($('runHeard'), transcript, cue, s.fuzzyThreshold);
+        if (heard) advance();
+      };
+      advance = () => {
         const all = samples();
         const at = received / MODEL_RATE; // audio position when the result arrived
         const speechEnd = suggestSpeechEnd(all);
-        finish({ turnIndex: i, status: 'advanced', cue, heard: transcript.text, score: hit.score, detectAt: at, speechEnd, gap: at - speechEnd, samples: all, text: t.text });
+        finish({ turnIndex: i, status: 'advanced', cue, heard: transcript.text, score: line.score, detectAt: at, speechEnd, gap: at - speechEnd, samples: all, text: t.text });
       };
     });
   }

@@ -81,7 +81,7 @@ speech-lab/
       vosk.js             Vosk adapter (vosk-browser runs its own worker)
 ```
 
-Adapter contract (`js/engines/adapter.js`): `load(onProgress) → {loadMs, modelBytes, runtimeBytes}`, `reset()`, `feed(Float32Array @ 16 kHz)`, `flush()`, `onResult({type: 'partial'|'final', text, at})`, `dispose()`. To add an engine, implement this contract and register it in `app.js`. Nothing in `cue.js` or `bench.js` needs to change.
+Adapter contract (`js/engines/adapter.js`): `load(onProgress) → {loadMs, modelBytes, runtimeBytes}`, `reset(words)`, `feed(Float32Array @ 16 kHz)`, `flush()`, `onResult({type: 'partial'|'final', text, at})`, `dispose()`. `reset(words)` can tell an engine the line before it's spoken; Vosk uses this (`takesLine`), and `knows(word)` checks its vocabulary, which `setup.py` extracts from the model. `LineListener` in `cue.js` decides when a line is finished, for play mode, **Test full script** and `muffled-bench/`. The lab's live view and **Benchmark** don't tell Vosk the line, so they show what it hears unaided. To add an engine, implement this contract and register it in `app.js`. Nothing in `cue.js` or `bench.js` needs to change.
 
 **How the Sherpa model is loaded.** The prebuilt sherpa-onnx WASM ASR bundle embeds a large fp32 model in an Emscripten `.data` package. The worker skips that package through Emscripten's `Module.getPreloadedPackage` hook, which returns an empty buffer. It then fetches the pinned 20M int8 model itself, with download progress, and writes it into the WASM filesystem with `FS_createDataFile`.
 
@@ -123,3 +123,19 @@ Neither runtime needs cross-origin isolation (`SharedArrayBuffer`), so a plain s
 - Each take has one cue. If the cue words occur earlier in the dialogue, the earlier occurrence fires first, which counts as premature; that is intended, because the real app would fire there too.
 - Vosk's `flush()` has no explicit acknowledgement, so it waits until results stop arriving for 400 ms. This affects only the final transcript, not cue timing.
 - Model load time includes fetching from the local server, so it underestimates load time over a real network.
+
+## Muffled speech benchmark
+
+`muffled-bench/` measures how often the app catches the end of a line when speech is muffled, quiet, far from the microphone, mumbled or trails off. It runs in Node, plays 40 made-up lines in synthetic voices to VAD, Sherpa and Vosk, and prints a table. Vosk runs twice: listening for anything, and told the line as play mode does. The table also counts false starts: moving on early, after the actor dries, or on a different line.
+
+```sh
+python3 speech-lab/setup.py                   # the speech models, once
+cd speech-lab/muffled-bench
+npm install --ignore-scripts
+npm run bench                                 # about 3 minutes
+npm run bench -- --voices 400                 # the same lines in other voices, to confirm a result
+node browser.mjs                              # the heavy muffling again, in the real browser engine (needs Playwright)
+node score.test.mjs                           # quick tests, part of npm run check
+```
+
+The scores come from `LineListener`, the same code play mode uses. To try a setting, add it to `STRATEGIES` in `score.mjs`. The voices are synthetic and the muffling is simulated, so use the results to compare ideas, not to predict exact rates for a real actor. The clips never pass through a browser's noise suppression or gain control.

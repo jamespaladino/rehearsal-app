@@ -1,0 +1,13 @@
+{
+  "name": "muffled-bench",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bench": "node run.mjs"
+  },
+  "dependencies": {
+    "koffi": "3.5.1",
+    "sherpa-onnx-node": "1.13.7",
+    "vosk": "0.3.39"
+  }
+}
