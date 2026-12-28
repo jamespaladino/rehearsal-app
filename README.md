@@ -18,7 +18,7 @@ The microphone only works on `file://` or `http://localhost`. If you host the ap
 
 Voice detection decides when you've finished a line. Set the default in **Settings → Voice detection**, or change it from the **voice detection** menu in the play bar (next to the settings button; it shows the current mode, and is icon-only on phones). Both change the same setting, which is saved for this device, not per script. Only the chosen engine is downloaded, and it starts loading when you open the teleprompter.
 
-- **Vosk** (the default) or **Sherpa-ONNX** listens to the words and moves on as soon as it hears the last words of your line (the **cue**). **Cue**, in the play bar menu, sets how many words that is (default 2). These engines need the one-time `python3 speech-lab/setup.py` and the app served over HTTP (for example `python3 speech-lab/serve.py`). If an engine can't load, play mode says so and uses VAD.
+- **Vosk** (the default) or **Sherpa-ONNX** listens to the words and moves on as soon as it hears the last words of your line (the **cue**). **Cue**, in the play bar menu, sets how many words that is (default 2). Vosk is told the words of each line before you say it, so it can pick them out of muffled or quiet speech; the cue then has to stay heard for 0.4 seconds, because Vosk also guesses ahead. Names Vosk doesn't know are left out of the cue. These engines need the one-time `python3 speech-lab/setup.py` and the app served over HTTP (for example `python3 speech-lab/serve.py`). If an engine can't load, play mode says so and uses VAD.
 - **VAD** (voice activity detection) needs no setup. Your line ends after a short pause; `(then)` or `(beat)` inside a line marks a pause with more to come.
 - **VAD override** (Settings → Voice detection, on by default): with a speech engine, lines shorter than the cue finish on a pause instead.
 - **Per-line VAD:** the **VAD** pill next to your character name on the teleprompter makes that line always finish on a pause.
@@ -46,6 +46,10 @@ at the top of the sidebar, pick a file, and pick who you're playing: the script 
 importer was unsure of is highlighted; tapping into it or choosing its type clears the highlight. It needs a local server like Tests
 (`python3 speech-lab/serve.py`). The browser debug view is under **Tests → Import**. Tests:
 `node script-import/tests/run.js`. Details and known limitations: [script-import/README.md](script-import/README.md).
+
+## Main menu on phones
+
+Under 768px a bottom bar replaces the sidebar's buttons: **Scripts** (the script list), **Add** (**New script** and **Import**), **Search** and **Settings**. **Tests** is at the end of Settings. The bar hides while the keyboard is open or a block is being edited.
 
 ## Settings
 

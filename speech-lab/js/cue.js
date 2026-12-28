@@ -148,3 +148,65 @@ export function wordErrorRate(reference, hypothesis) {
   if (!ref.length) return hyp.length ? 1 : 0;
   return levenshtein(ref, hyp) / ref.length;
 }
+
+// ---- Listening for a known line ----------------------------------------------
+
+// The words of a line as an engine spells them: lowercase, apostrophes kept, 0-12 spelled out.
+// knows(word) says whether the engine has the word. One it doesn't have, such as an invented
+// name, comes back as null, because the engine could never report hearing it.
+export function lineWords(text, knows = () => true) {
+  return String(text || '')
+    .toLowerCase()
+    .normalize('NFD').replace(/\p{M}/gu, '') // café -> cafe
+    .replace(/[‘’ʼ`]/g, "'")
+    .replace(/[^\p{L}\p{N}'\s]/gu, ' ')
+    .split(/\s+/)
+    .filter((w) => /[\p{L}\p{N}]/u.test(w))
+    .map((w) => NUMBER_WORDS[w] || w)
+    .map((w) => [w, w.replace(/^'+|'+$/g, ''), w.replace(/'/g, '')].find((v) => v && knows(v)) ?? null);
+}
+
+// Both measured with muffled-bench: a shorter hold or a looser match lets wrong guesses through.
+const HOLD = 0.4; // seconds the cue has to stay heard
+const TOLD_THRESHOLD = 0.8; // how closely it has to match, at least
+const UNKNOWN_WORD = 0.4; // seconds allowed for each word after the cue that the engine can't hear
+
+// Decides when one line is finished. It knows nothing about engines or clocks: hear() takes the
+// engine's results and passed(t) the audio position in seconds.
+//
+// engine.takesLine: the engine is told the line before it's spoken, so it hears muffled words
+// better but also guesses ahead. The cue then has to match closely and stay
+// heard for a moment before it counts.
+export class LineListener {
+  constructor(text, { cueWords = 5, threshold = 0.7, mode = 'fuzzy', engine = {} } = {}) {
+    const words = engine.takesLine ? lineWords(text, engine.knows) : [];
+    const known = words.filter(Boolean);
+    this.words = known.length ? known : null; // what to tell the engine; null = listen for anything
+    this.cue = known.length ? autoCue(known.join(' '), cueWords) : autoCue(text, cueWords);
+    const after = words.length - 1 - words.findLastIndex(Boolean);
+    this.hold = known.length ? HOLD + after * UNKNOWN_WORD : 0;
+    this.match = { mode, threshold: known.length ? Math.max(threshold, TOLD_THRESHOLD) : threshold };
+    this.transcript = new TranscriptState();
+    this.now = 0;
+    this.since = null; // when the cue was first heard, while it's still heard
+    this.score = 0;
+  }
+  get text() {
+    return this.transcript.text;
+  }
+  hear(event) {
+    this.transcript.apply(event);
+    const found = findCue(tokenize(this.text), tokenize(this.cue), this.match); // exact matches score 1
+    this.score = found.score;
+    if (found.matched) this.since ??= this.now;
+    else this.since = null;
+    return this.finished;
+  }
+  passed(t) {
+    this.now = t;
+    return this.finished;
+  }
+  get finished() {
+    return this.since !== null && this.now - this.since >= this.hold - 1e-6;
+  }
+}

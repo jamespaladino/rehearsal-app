@@ -51,6 +51,16 @@
   .title-dropdown {
     left: var(--main-gutter);
   }
+
+  /* Start: icon only, like Voice detection in the play bar. */
+  .play-button-label {
+    display: none;
+  }
+
+  #playButton {
+    width: var(--control-height-lg);
+    padding: 0;
+  }
 }
 
 /* ---- Form errors ------------------------------------------------------- */

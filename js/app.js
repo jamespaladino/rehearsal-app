@@ -12,15 +12,16 @@ renderIcons();
 const $=id=>document.getElementById(id);
 const shell=document.querySelector('.app-shell');
 // Sidebar: docked beside the page on wider screens; on mobile (under 768px, shadcn's
-// breakpoint) it starts hidden and opens over the page with a backdrop.
+// breakpoint) it's the script list, opened over the page from the bottom bar (#mobileNav).
 const mobileQuery=matchMedia('(max-width: 767px)');
 function setSidebar(open){
   if(mobileQuery.matches){
     shell.classList.toggle('sidebar-mobile-open',open);
-    $('sidebarBackdrop').classList.toggle('hidden',!open);
-    document.body.style.overflow=open||!$('playPane').classList.contains('hidden')?'hidden':'';
-    $('openSidebar').classList.remove('hidden');
-    (open?$('collapseSidebar'):$('openSidebar')).focus({preventScroll:true});
+    // The list covers the page, so keep the keyboard and screen readers out of what's behind it.
+    if(open&&appMain.contains(document.activeElement))document.activeElement.blur();
+    appMain.inert=open;
+    if(!open&&$('sidebar').contains(document.activeElement))$('navScripts').focus({preventScroll:true});
+    syncMobileNavCurrent();
   }else{
     shell.classList.toggle('sidebar-closed',!open);
     $('openSidebar').classList.toggle('hidden',open);
@@ -29,14 +30,13 @@ function setSidebar(open){
 function closeMobileSidebar(){if(shell.classList.contains('sidebar-mobile-open'))setSidebar(false)}
 // Crossing the breakpoint resets to that size's default.
 function syncSidebarToViewport(){
-  shell.classList.remove('sidebar-mobile-open');$('sidebarBackdrop').classList.add('hidden');
+  shell.classList.remove('sidebar-mobile-open');$('editor').parentElement.inert=false;
   if(!$('playPane').classList.contains('hidden'))document.body.style.overflow='hidden';else document.body.style.overflow='';
-  $('openSidebar').classList.toggle('hidden',!mobileQuery.matches&&!shell.classList.contains('sidebar-closed'));
+  $('openSidebar').classList.toggle('hidden',!shell.classList.contains('sidebar-closed'));
 }
 mobileQuery.addEventListener('change',syncSidebarToViewport);syncSidebarToViewport();
 $('collapseSidebar').onclick=()=>setSidebar(false);
 $('openSidebar').onclick=()=>setSidebar(true);
-$('sidebarBackdrop').onclick=()=>setSidebar(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&shell.classList.contains('sidebar-mobile-open')&&!modalAction)setSidebar(false)});
 // Theme: 'system' (follows the device), 'light' or 'dark', chosen in Settings.
 const systemDark=window.matchMedia('(prefers-color-scheme: dark)');
@@ -680,8 +680,9 @@ document.addEventListener('click',()=>closeMenu());
 // window resizes (phones resize when the address bar or keyboard appears).
 function placeMenu(menu,trigger){
   const t=trigger.getBoundingClientRect(),h=menu.offsetHeight,gap=4,margin=8;
+  const floor=$('sidebar').getBoundingClientRect().bottom; // on phones, the top of the bottom bar
   const below=t.bottom+gap,above=t.top-gap-h;
-  menu.style.top=(below+h>innerHeight-margin&&above>=margin?above:below)+'px';
+  menu.style.top=(below+h>floor-margin&&above>=margin?above:below)+'px';
   menu.style.right=Math.max(margin,innerWidth-t.right)+'px';
 }
 $('libraryPanel').addEventListener('scroll',()=>closeMenu());
@@ -976,6 +977,7 @@ function updateScriptHeader(){
   syncMobileEditBar();
   $('topScriptTitleText').textContent=script?(script.title||'Untitled script'):'';
   $('titleDropdownWrap').classList.toggle('hidden',!script);
+  $('backToScripts').classList.toggle('hidden',!script);
   closeTitleDropdown();
   $('topScriptActions').classList.toggle('hidden',!script);
   $('topScriptMenu').classList.add('hidden');
@@ -1195,6 +1197,7 @@ function showView(name){
   }
   $('topViewTitle').classList.toggle('hidden',!name);
   if(name)$('topViewTitle').textContent=PAGES[name].title;
+  syncMobileNavCurrent();
   if(name==='tests')selectTestTab(activeTestTab);
 }
 async function openPage(name){
@@ -1222,7 +1225,7 @@ async function clearStorage(){
   }catch(err){$('modalMessage').textContent='Could not clear storage: '+(err?.message||'unknown error')}
   finally{btn.disabled=false}
 }
-$('openTests').onclick=openTests;$('openSettings').onclick=openSettings;
+$('openTests').onclick=$('settingsOpenTests').onclick=openTests;$('openSettings').onclick=openSettings;
 
 // ---- Import flow ----------------------------------------------------------
 // Import in the sidebar opens the file picker. Choosing a file opens the import pane, which asks one
@@ -1571,6 +1574,7 @@ const keyboardOpen=()=>!!window.visualViewport&&screenHeight()-window.visualView
 let keyboardHeight=0;
 const expectedKeyboardHeight=()=>keyboardHeight||screenHeight()*.46;
 function updateAppViewport(){
+  syncMobileNavVisible();
   if(!mobileQuery.matches)return;
   const viewport=window.visualViewport;
   if(!viewport||viewport.scale>1.01)return; // pinch-zoomed: leave the layout alone
@@ -1596,6 +1600,36 @@ window.addEventListener('scroll',updateAppViewport,{passive:true});
 window.addEventListener('pageshow',updateAppViewport);
 mobileQuery.addEventListener('change',updateAppViewport);
 updateAppViewport();
+
+// ---- Phones: the main menu along the bottom --------------------------------------------------
+// It gives its space to the keyboard, and to the editing bar while a block is being edited.
+function syncMobileNavVisible(){$('mobileNav').classList.toggle('hidden',!!mobileEditorField||keyboardOpen())}
+function syncMobileNavCurrent(){
+  const listOpen=shell.classList.contains('sidebar-mobile-open');
+  $('navScripts').setAttribute('aria-expanded',String(listOpen));
+  // Tests is opened from Settings on phones, so both pages belong to Settings.
+  const current=listOpen||!currentPage?'navScripts':'navSettings';
+  for(const item of $('mobileNav').children){
+    if(item.id===current)item.setAttribute('aria-current','true');else item.removeAttribute('aria-current');
+  }
+}
+async function showScripts(){
+  // No scripts to list: show the empty library, with its New script and Import buttons.
+  if(!(await getAll()).length){await returnToLibrary();return}
+  setSidebar(true);
+}
+$('backToScripts').onclick=showScripts;
+$('navScripts').onclick=()=>shell.classList.contains('sidebar-mobile-open')?setSidebar(false):showScripts();
+const addDrawer=$('addDrawer');
+$('navAdd').onclick=()=>{closeMenu();addDrawer.showModal();$('navAdd').setAttribute('aria-expanded','true')};
+addDrawer.onclose=()=>$('navAdd').setAttribute('aria-expanded','false');
+bindDrawer(addDrawer,()=>addDrawer.close());
+$('addNewScript').onclick=()=>{addDrawer.close();newScript()};
+$('addImport').onclick=()=>{addDrawer.close();$('openImport').click()};
+$('navSearch').onclick=openScriptSearch;
+$('navSettings').onclick=openSettings;
+mobileQuery.addEventListener('change',syncMobileNavCurrent);
+syncMobileNavCurrent();
 
 function placeFocusedField(field){
   if(!mobileQuery.matches||!appMain.contains(field)||scriptEditor.contains(field))return;
@@ -1649,6 +1683,7 @@ function syncMobileEditBar(){
     $('playPane').classList.contains('hidden')&&$('importPane').classList.contains('hidden'));
   if(openBlockMenu?.mobile&&(!visible||block!==openBlockMenu.origin))closeBlockMenu();
   mobileEditorField=visible?field:null;
+  syncMobileNavVisible();
   mobileEditBar.classList.toggle('hidden',!visible);
   const history=$('scriptHistory');
   if(visible){
@@ -1704,27 +1739,39 @@ function dismissBlockDrawer(){
   closeBlockMenu();
   if(field?.isConnected)field.focus({preventScroll:true});
 }
-blockDrawer.addEventListener('cancel',e=>{e.preventDefault();dismissBlockDrawer()});
-blockDrawer.addEventListener('click',e=>{
-  if(e.target===blockDrawer&&e.clientY<blockDrawer.getBoundingClientRect().top)dismissBlockDrawer();
-});
-const drawerHandle=blockDrawer.querySelector('.drawer-handle');
-let drawerDragStart=null;
-drawerHandle.addEventListener('pointerdown',e=>{
-  drawerDragStart=e.clientY;
-  drawerHandle.setPointerCapture(e.pointerId);
-});
-drawerHandle.addEventListener('pointermove',e=>{
-  if(drawerHandle.hasPointerCapture(e.pointerId)&&drawerDragStart!==null)
-    blockDrawer.style.setProperty('--drawer-drag',Math.max(0,e.clientY-drawerDragStart)+'px');
-});
-drawerHandle.addEventListener('lostpointercapture',()=>{
-  drawerDragStart=null;
-  blockDrawer.style.removeProperty('--drawer-drag');
-});
-drawerHandle.addEventListener('pointerup',e=>{
-  if(drawerDragStart!==null&&e.clientY-drawerDragStart>56)dismissBlockDrawer();
-});
+// Every drawer closes the same ways: Escape, a tap above it, or dragging it down.
+function bindDrawer(drawer,dismiss){
+  drawer.addEventListener('cancel',e=>{if(e.target===drawer){e.preventDefault();dismiss()}});
+  drawer.addEventListener('click',e=>{
+    if(e.target===drawer&&e.clientY<drawer.getBoundingClientRect().top)dismiss();
+  });
+  // A drag can start anywhere, rows included: past a few pixels the drawer takes the pointer, so the
+  // row under it isn't pressed. If the rows don't fit the screen, a swipe scrolls them instead.
+  new ResizeObserver(()=>{
+    drawer.style.touchAction=drawer.scrollHeight>drawer.clientHeight?'pan-y':'none';
+  }).observe(drawer);
+  let dragStart=null;
+  drawer.addEventListener('pointerdown',e=>{
+    if(e.isPrimary&&e.button===0&&e.clientY>=drawer.getBoundingClientRect().top)dragStart=e.clientY;
+  });
+  drawer.addEventListener('pointermove',e=>{
+    if(!e.isPrimary||dragStart===null)return;
+    const distance=e.clientY-dragStart;
+    if(!drawer.hasPointerCapture(e.pointerId)){
+      if(Math.abs(distance)<8)return;
+      drawer.setPointerCapture(e.pointerId);
+    }
+    drawer.style.setProperty('--drawer-drag',Math.max(0,distance)+'px');
+  });
+  const endDrag=()=>{dragStart=null;drawer.style.removeProperty('--drawer-drag')};
+  drawer.addEventListener('pointerup',e=>{
+    const dismissed=e.isPrimary&&drawer.hasPointerCapture(e.pointerId)&&dragStart!==null&&e.clientY-dragStart>56;
+    endDrag();
+    if(dismissed)dismiss();
+  });
+  drawer.addEventListener('pointercancel',endDrag);
+}
+bindDrawer(blockDrawer,dismissBlockDrawer);
 function showBlockMenu(menu,origin,trigger,fill,drawerTitle){
   const wasOpen=openBlockMenu?.trigger===trigger;
   closeBlockMenu();

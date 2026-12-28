@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url"
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 
 // Add a test suite here to run it in the checks, on pull requests and before each deploy.
-const SUITES = ["script-import/tests/run.js"]
+const SUITES = ["script-import/tests/run.js", "speech-lab/muffled-bench/score.test.mjs"]
 
 const SYNTAX_DIRS = ["js", "script-import", "speech-lab/js", "scripts"]
 

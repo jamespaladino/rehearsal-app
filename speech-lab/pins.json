@@ -64,6 +64,8 @@
         "sha256": "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"
       },
       "archive": "vosk-model-small-en-us-0.15.tar.gz",
+      "words": "vosk-model-small-en-us-0.15-words.txt",
+      "wordsSha256": "3a843f09106df7993d50ee237b111046f876a196fa953c831be2baae4d92fd5c",
       "archiveSha256": "1de107c834dc51c51d9c8bf58c3704ba2ff00ef86938d5720a2df5e71e1ddea7",
       "note": "vosk-browser loads .tar.gz archives; setup.py repacks the official .zip deterministically."
     }
