@@ -43,15 +43,16 @@ export const FLAGS = {
   orphan_dialogue: 'Dialogue-like text with no character before it.',
   no_dialogue: 'A character cue with no dialogue after it.',
   stitched: 'Dialogue continued across a page break; (MORE) and the repeated cue were merged.',
-  scanned_page: 'This page has no text layer (probably scanned); OCR is not available yet.',
+  scanned_page: 'This page is a scan and wasn’t read.',
   unusual_indent: 'Text at an indent that matches no block type in this document.',
+  misread: 'Read from a scan, with a word the reader was unsure of.',
   similar_name: 'Used once, and nearly the same as a bigger part: probably a typo for it.',
   edited: 'Type set or confirmed by hand.',
 };
 
 // Flags that always mean "a person should look at this", whatever the confidence.
 // (A character with nothing after it usually means its dialogue was misread, or it isn't a cue.)
-const REVIEW_FLAGS = new Set(['dual_dialogue_unparsed', 'orphan_dialogue', 'unusual_indent', 'no_dialogue', 'similar_name']);
+const REVIEW_FLAGS = new Set(['dual_dialogue_unparsed', 'orphan_dialogue', 'unusual_indent', 'no_dialogue', 'similar_name', 'misread']);
 
 export function makeBlock(type, text, confidence, extra = {}) {
   return {

@@ -25,10 +25,20 @@ async function loadPdfjs() {
 }
 
 /** Reads a File (PDF, Word, Final Draft, Fountain, text) into an ImportResult. pdf.js loads only for PDFs. */
-export async function readScriptFile(file) {
+export async function readScriptFile(file, { onProgress } = {}) {
   const data = new Uint8Array(await file.arrayBuffer());
   const isPdf = data.length > 4 && String.fromCharCode(...data.subarray(0, 4)) === '%PDF';
-  return importScript({ name: file.name, data }, { pdfjs: isPdf ? await loadPdfjs() : null });
+  if (!isPdf) return importScript({ name: file.name, data });
+  let reader = null; // loaded on the first scanned page
+  try {
+    return await importScript({ name: file.name, data }, {
+      pdfjs: await loadPdfjs(),
+      onProgress,
+      readScan: async (page) => (reader ||= await (await import('./ocr.js')).openReader()).read(page),
+    });
+  } finally {
+    await reader?.close();
+  }
 }
 
 /** "PDF · 5 pages · 25 blocks" */

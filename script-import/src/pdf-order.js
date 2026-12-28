@@ -17,10 +17,11 @@ const boxOf = (m, [x0, y0, x1, y1]) => {
 };
 const overlap = (a, b) => (a && b ? [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])] : a || b);
 
-/** { texts: [{ x, y, w, n, space }], covers: [{ box, n }] } in PDF coordinates; n is the drawing order. */
+/** { texts: [{ x, y, w, n, space }], covers: [{ box, n }], images: [box] } in PDF coordinates; n is the drawing order. */
 export function drawingOrder(list, OPS) {
   const texts = [];
   const covers = [];
+  const images = [];
   let s = { m: IDENTITY, white: false, alpha: 1, clip: null };
   const stack = [];
   let tm = IDENTITY;
@@ -74,6 +75,7 @@ export function drawingOrder(list, OPS) {
         if (path && s.white && s.alpha > 0.95) covers.push({ box: overlap(path, s.clip), n });
         path = null;
         break;
+      case OPS.paintImageXObject: case OPS.paintInlineImageXObject: case OPS.paintImageMaskXObject: images.push(boxOf(s.m, [0, 0, 1, 1])); break;
       case OPS.endPath:
         if (pendingClip && path) s.clip = overlap(path, s.clip);
         pendingClip = false;
@@ -82,7 +84,7 @@ export function drawingOrder(list, OPS) {
       default:
     }
   });
-  return { texts, covers };
+  return { texts, covers, images };
 }
 
 function rectangle([ops, coords], OPS) {

@@ -1,6 +1,6 @@
 // Positioned text -> rows of segments. Input is format-neutral, so tests can build it directly:
 //
-//   Page { width, height, items: Item[], hasImages?: boolean }      (points, 72 per inch)
+//   Page { width, height, items: Item[] }      (points, 72 per inch)
 //   Item { str, x, y, w?, size? }   x = left edge, y = baseline measured from the TOP of the page
 //
 // Output rows (one per visual line), each split into segments where there's a wide horizontal
@@ -19,7 +19,7 @@ const median = (xs) => {
 };
 export { median };
 
-const STAMP_WORDS = /^(?:[<←–—\s-]*)(?:start|end|stop|begin|scene|sc\.?|role|fyi|pages?|\d+ (?:scenes?|pages?))\b/i;
+const STAMP_WORDS = /^(?:[<>=€«»←→–—\s-]*)(?:start|end|stop|begin|scene|sc\.?|role|fyi|pages?|\d+ (?:scenes?|pages?))\b/i;
 
 /**
  * Casting offices type over a script: START, END, the role, "Sc 1". Scripts are set in a

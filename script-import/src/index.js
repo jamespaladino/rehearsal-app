@@ -57,7 +57,7 @@ function looksLikeFountain(text) {
 
 /**
  * @param {{ name?: string, data?: Uint8Array, text?: string }} file
- * @param {{ pdfjs?: object, ruleset?: object }} options
+ * @param {{ pdfjs?: object, ruleset?: object, readScan?: Function, onProgress?: Function }} options
  */
 export async function importScript(file, options = {}) {
   const result = await read(file, options);
@@ -75,7 +75,7 @@ async function read(file, options) {
     : detectFormat(file.name, file.data);
   if (format === 'pdf') {
     if (!options.pdfjs) throw new Error('Importing a PDF needs the pdf.js module (options.pdfjs).');
-    const { pages, title } = await readPdfPages(file.data, options.pdfjs);
+    const { pages, title } = await readPdfPages(file.data, options.pdfjs, options);
     const result = parseLayout(pages, { ruleset: options.ruleset });
     if (!result.title && title) result.title = title;
     return result;

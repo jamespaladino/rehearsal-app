@@ -54,6 +54,14 @@ function speechScore(want, got) {
   return { hit, total: want.length, extra: pool, missed: want.filter((s) => !got.includes(s)) };
 }
 
+/** Scores an import against its key. */
+export function score(key, result) {
+  return {
+    words: wordScore(tokens(key.blocks, (b) => b.who), tokens(result.blocks, (b) => (b.type === 'character' ? b.text : b.meta.character))),
+    lines: speechScore(speeches(key.blocks), speeches(result.blocks)),
+  };
+}
+
 export async function runBench({ filter = '', dirs = [path.join(here, 'files'), path.join(here, '../fixtures/real')] } = {}) {
   const pdfjs = await loadPdfjs();
   const results = [];
@@ -65,9 +73,7 @@ export async function runBench({ filter = '', dirs = [path.join(here, 'files'), 
       const key = JSON.parse(fs.readFileSync(keyFile, 'utf8'));
       try {
         const r = await importScript({ name: f, data: new Uint8Array(fs.readFileSync(path.join(dir, f))) }, { pdfjs });
-        const words = wordScore(tokens(key.blocks, (b) => b.who), tokens(r.blocks, (b) => (b.type === 'character' ? b.text : b.meta.character)));
-        const lines = speechScore(speeches(key.blocks), speeches(r.blocks));
-        results.push({ file: f, words, lines, review: r.stats.review, blocks: r.stats.blocks, result: r });
+        results.push({ file: f, ...score(key, r), review: r.stats.review, blocks: r.stats.blocks, result: r });
       } catch (e) {
         results.push({ file: f, words: 0, lines: { hit: 0, total: speeches(key.blocks).length, extra: [], missed: [] }, error: e.message });
       }

@@ -4,27 +4,25 @@
 import { PT_PER_INCH as IN, buildRows, rowText } from './layout.js';
 import { cleanRows } from './clean.js';
 import { finalize, makeBlock, addFlag } from './model.js';
-import { isSceneHeading } from './text.js';
+import { isSceneHeading, clean } from './text.js';
+import { mendNames } from './ocr-words.js';
 import { screenplay } from './rulesets/screenplay.js';
 import { plain, classifyPlain, shapeOf, stackedCue } from './rulesets/plain.js';
 
 export const RULESETS = { screenplay };
 
 /**
- * pages: [{ width, height, items: [{ str, x, y, w?, size? }], hasImages? }]  (y from the top)
+ * pages: [{ width, height, items: [{ str, x, y, w?, size? }], unread?, scanned? }]  (y from the top)
  * options.ruleset: a ruleset object (default: screenplay, or plain when the indents mean nothing)
  */
 export function parseLayout(pages, options = {}) {
   const warnings = [];
   const { rows: allRows, charWidth, lineHeight } = buildRows(pages);
 
-  // Pages with no text: probably scanned. Flag them (no OCR yet).
+  // Scanned pages nobody read (the command line has no reader).
   const scanned = [];
-  pages.forEach((p, i) => {
-    const chars = p.items.reduce((n, it) => n + (it.str || '').trim().length, 0);
-    if (chars < 20 && (p.hasImages || chars === 0)) scanned.push(i + 1);
-  });
-  if (scanned.length === pages.length) warnings.push('It’s a scan, and scans can’t be read yet.');
+  pages.forEach((p, i) => { if (p.unread) scanned.push(i + 1); });
+  if (scanned.length === pages.length) warnings.push('It’s a scan, which only the app can read.');
   else if (scanned.length) warnings.push(`Page${scanned.length > 1 ? 's' : ''} ${scanned.join(', ')} ${scanned.length > 1 ? 'are scans and were' : 'is a scan and was'} skipped.`);
 
   // Title page: the first page when it has no scene heading and looks like a cover.
@@ -37,10 +35,19 @@ export function parseLayout(pages, options = {}) {
   const { blocks, warnings: rulesetWarnings = [] } = ruleset === plain ? classifyPlain(lines) : ruleset.classify(rows, ctx);
   warnings.push(...rulesetWarnings);
 
-  // A marker block per scanned page, so the gap is visible in the block list.
+  if (pages.some((p) => p.scanned)) {
+    mendNames(blocks);
+    // Point out blocks with words the reader wasn't sure of.
+    pages.forEach((p, i) => p.items.filter((it) => it.unsure).forEach((it) => {
+      const b = blocks.find((x) => (x.page === i + 1 || x.page === i) && x.text.includes(clean(it.str)));
+      if (b) addFlag(b, 'misread');
+    }));
+  }
+
+  // A marker block per unread page, so the gap is visible in the block list.
   for (const page of scanned) {
     const at = blocks.findIndex((b) => b.page != null && b.page > page);
-    const marker = makeBlock('action', `[Page ${page}: no text layer]`, 0.1, { page, flags: ['scanned_page'] });
+    const marker = makeBlock('action', `[Page ${page}: not read]`, 0.1, { page, flags: ['scanned_page'] });
     if (at === -1) blocks.push(marker); else blocks.splice(at, 0, marker);
   }
   for (const b of blocks) if (b.flags.includes('scanned_page')) addFlag(b, 'low_confidence');

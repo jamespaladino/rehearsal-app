@@ -138,14 +138,20 @@ transcripts and text pasted from a PDF. `parseLayout(pages, { ruleset })` overri
 | `debug.js`, `debug.css` | Browser debug view embedded in Tests |
 | `cli.js`, `node-pdfjs.js` | Command-line debug view |
 
-pdf.js 4.10.38 (Apache-2.0) is vendored in `vendor/pdfjs-4.10.38/`. There are no other
-dependencies.
+pdf.js 4.10.38 (Apache-2.0) is vendored in `vendor/pdfjs-4.10.38/`, and tesseract.js 7.0.0
+(Apache-2.0) in `vendor/tesseract.js-7.0.0/`. There are no other dependencies.
+
+## Scans
+
+A page that's a picture is read on the device by `ocr.js`, which loads tesseract.js (about 7 MB)
+the first time it meets one. `src/ocr-words.js` then drops arrows, notes and watermarks, mends
+common misreadings and flags words the reader was unsure of. To take it out, delete those two
+files and the vendor folder, and stop passing `readScan` in `review-ui.js`.
 
 ## Known limitations
 
-- **No OCR.** Scanned PDFs (no text layer) are detected and refused, and scanned pages in a mixed
-  file are skipped with a warning. tesseract.js (Apache-2.0) read three scanned sides well in a trial,
-  for a download of about 6 MB.
+- **Scans are read, not copied.** A few words come out wrong, mostly under a watermark or beside a
+  note. The command line has no reader, so it reports scans as unread.
 - **Crossed-out scenes are imported.** A line or cross drawn over a scene isn't recognised, and
   START and END notes are dropped without trimming the script to them.
 - **`.pages`, `.doc` and `.rtf`** aren't read; the app says to save them as a PDF.

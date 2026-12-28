@@ -1251,7 +1251,7 @@ async function startImport(file){
   try{
     const ui=await loadImportUi();
     if(importRead!==read)return;
-    const result=await ui.readScriptFile(file);
+    const result=await ui.readScriptFile(file,{onProgress:(page,pages)=>{if(importRead===read)$('importStatus').textContent=`Reading page ${page} of ${pages}…`}});
     if(importRead!==read)return;
     if(!result.characters.length)throw new Error(result.warnings[0]||'There’s no text in it.');
     $('importWarnings').replaceChildren(...result.warnings.map(w=>{const a=el('div');a.className='alert import-warning';a.setAttribute('role','alert');const d=el('div',w);d.className='alert-description';a.append(d);return a}));
