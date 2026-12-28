@@ -162,6 +162,22 @@
   text-transform: uppercase;
 }
 
+/* Monologue and First letter: the same layout as the editor, as plain text you can only read. */
+.script-view :is(.character, .dialogue, .block-text) {
+  box-sizing: border-box;
+  cursor: auto;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.script-view .character {
+  width: 75%;
+}
+
+.script-view .block-text.muted {
+  color: var(--muted-foreground);
+}
+
 /* ---- Character picker suggestions -------------------------------------- */
 
 .screenplay .character-choices {
