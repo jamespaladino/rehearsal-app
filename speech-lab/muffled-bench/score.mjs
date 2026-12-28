@@ -2,64 +2,37 @@
 // (../js/cue.js), and prints the results as a table.
 //
 //   Hit:   moved on from 0.25 s before to 2.5 s after the actor finished the line.
+//   Names: hits on lines that end in an invented name.
 //   Wrong: moved on early, after the actor dried partway, or while they said another line.
 import fs from 'node:fs';
 import { parseWav } from '../js/audio.js';
-import { autoCue, tokenize, findCue, similarity, TranscriptState } from '../js/cue.js';
+import { LineListener } from '../js/cue.js';
+import { knows } from './recognise.mjs';
 import { CONDITION_NAMES as CONDITIONS } from './corpus.mjs';
 
-const EARLY = 0.25, LATE = 2.5, PAUSE = 0.9;
+const EARLY = 0.25, LATE = 2.5, CHUNK = 0.1;
 
-// The app today: the last N words, close enough.
-const cue = (n, threshold) => (clip) => {
-  const want = tokenize(autoCue(clip.text, n));
-  const state = new TranscriptState();
-  for (const ev of clip.events) {
-    state.apply(ev);
-    if (findCue(tokenize(state.text), want, { mode: 'fuzzy', threshold }).matched) return ev.t;
+// Replays a clip through the app's own listener, in the order the app would see it: the audio
+// position first, then whatever the engine made of that audio.
+const listen = (options) => (clip) => {
+  const line = new LineListener(clip.text, { threshold: 0.7, ...options });
+  const events = [...clip.events];
+  for (let k = 1; k * CHUNK <= clip.end + LATE + 1e-6; k++) {
+    const t = k * CHUNK;
+    if (line.passed(t)) return t;
+    while (events.length && events[0].t <= t + 1e-6) if (line.hear(events.shift())) return t;
   }
   return null;
 };
 
-// The cue has to stay heard for a moment, so a guess the engine takes back doesn't count.
-const steadyCue = (n, threshold, hold) => (clip) => {
-  const want = tokenize(autoCue(clip.text, n));
-  const state = new TranscriptState();
-  let since = null;
-  for (const ev of [...clip.events, { t: clip.end + LATE, end: true }]) {
-    if (since !== null && ev.t - since > hold) return since + hold;
-    if (ev.end) break;
-    state.apply(ev);
-    if (findCue(tokenize(state.text), want, { mode: 'fuzzy', threshold }).matched) since ??= ev.t;
-    else since = null;
-  }
-  return null;
+const ANYTHING = {
+  'last 2 words': listen({ cueWords: 2 }),
+  'last 3 words': listen({ cueWords: 3 }),
 };
-
-// Tried and rejected: the cue as today, or one clear word from the end of the line and then a pause.
-const cueOrTail = (n, threshold, tail) => (clip) => {
-  const exact = cue(n, threshold)(clip);
-  const line = tokenize(clip.text);
-  const last = line.slice(-tail).filter((w) => w.length > 2 && line.indexOf(w) >= line.length - tail);
-  const state = new TranscriptState();
-  let since = null, text = '';
-  for (const ev of [...clip.events, { t: clip.end + LATE, end: true }]) {
-    if (since !== null && ev.t - since >= PAUSE) { since += PAUSE; return exact === null ? since : Math.min(exact, since); }
-    if (ev.end) break;
-    state.apply(ev);
-    if (state.text === text) continue;
-    text = state.text;
-    since = tokenize(text).some((h) => last.some((w) => similarity(h, w) >= 0.7)) ? ev.t : null;
-  }
-  return exact;
-};
-
+const TOLD = { takesLine: true, knows };
 export const STRATEGIES = {
-  'today: last 2 words': cue(2, 0.7),
-  'last 2 words, held 0.3 s': steadyCue(2, 0.7, 0.3),
-  'last 3 words, held 0.3 s': steadyCue(3, 0.7, 0.3),
-  'looser: last 2 words at 0.6': cue(2, 0.6),
-  'last 2 words, or 1 of last 3 + pause': cueOrTail(2, 0.7, 3),
+  anything: ANYTHING,
+  told: { 'last 2 words, held (the app)': listen({ cueWords: 2, engine: TOLD }), 'last 3 words, held (the app)': listen({ cueWords: 3, engine: TOLD }) },
 };
 
 // Port of onLevel() in js/app.js: RMS of 2048 samples every 1024 at 48 kHz.
@@ -92,14 +65,15 @@ function report(name, clips, fire) {
   const rate = (kind, test) => { const r = clips.filter((x) => x.kind === kind); return pct(r.filter(test).length, r.length); };
   const late = clips.filter((x) => x.kind === 'line').map((x) => { const t = fire(x); return t === null ? null : t - x.end; }).filter((d) => d !== null && d >= -EARLY && d <= LATE).sort((a, b) => a - b);
   console.log(name.padEnd(40) + cells.join('') + rate('line', (x) => { const t = fire(x); return t !== null && t < x.end - EARLY; })
-    + rate('dried', (x) => fire(x) !== null) + rate('wrong-line', (x) => fire(x) !== null) + `${(late[late.length >> 1] ?? 0).toFixed(2)}s`.padStart(11));
+    + rate('dried', (x) => fire(x) !== null) + rate('wrong-line', (x) => fire(x) !== null)
+    + rate('name', (x) => { const t = fire(x); return t !== null && t >= x.end - EARLY && t <= x.end + LATE; }) + `${(late[late.length >> 1] ?? 0).toFixed(2)}s`.padStart(11));
 }
 
-export const header = () => console.log(''.padEnd(40) + [...CONDITIONS, 'too early', 'dried', 'wrong line', 'delay'].map((c) => c.padStart(11)).join(''));
+export const header = () => console.log(''.padEnd(40) + [...CONDITIONS, 'too early', 'dried', 'wrong line', 'names', 'delay'].map((c) => c.padStart(11)).join(''));
 
-export function reportEngine(name, clips) {
+export function reportEngine(name, clips, strategies) {
   console.log(name);
-  for (const [strategy, fire] of Object.entries(STRATEGIES)) report('  ' + strategy, clips, fire);
+  for (const [strategy, fire] of Object.entries(strategies)) report('  ' + strategy, clips, fire);
 }
 
 export function reportPause(all) {

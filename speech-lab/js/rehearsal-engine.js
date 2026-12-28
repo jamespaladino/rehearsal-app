@@ -4,12 +4,13 @@
 // loads nothing extra when VAD is chosen.
 //
 // Uses the same adapters, preprocessing and cue matching as the lab, so play mode behaves like
-// "Test full script": the line ends as soon as its last N words (the cue) are heard.
+// "Test full script": the line ends once its last N words (the cue) are heard. Vosk is
+// told each line's words first, which helps it with muffled speech.
 
 import { SherpaAdapter } from './engines/sherpa.js';
 import { VoskAdapter } from './engines/vosk.js';
 import { Chunker, MODEL_RATE, openMicrophone } from './audio.js';
-import { autoCue, tokenize, findCue, TranscriptState } from './cue.js';
+import { tokenize, LineListener } from './cue.js';
 
 const ADAPTERS = { sherpa: SherpaAdapter, vosk: VoskAdapter };
 const loaded = new Map(); // A model loads once per page, even if rehearsal is restarted mid-download.
@@ -67,8 +68,8 @@ export async function startSession(id, stream, { chunkMs = 100, threshold = 0.7 
   });
 
   function listenFor(text, { cueWords = 5, onHeard = () => {} } = {}) {
-    const cue = autoCue(text, cueWords);
-    const cueTokens = tokenize(cue);
+    const line = new LineListener(text, { cueWords, threshold, engine: adapter });
+    const { cue } = line;
     let resolveDone;
     const done = new Promise((r) => { resolveDone = r; });
     const me = { cancelled: false };
@@ -84,17 +85,22 @@ export async function startSession(id, stream, { chunkMs = 100, threshold = 0.7 
     (async () => {
       await drain;
       if (me.cancelled) return;
-      await adapter.reset();
-      const transcript = new TranscriptState();
-      chunker = new Chunker(Math.round((MODEL_RATE * chunkMs) / 1000), (c) => adapter.feed(c));
+      await adapter.reset(line.words);
+      const finished = () => end({ cue, heard: line.text, score: line.score });
+      // The hold is timed by the audio, not a timer, because browsers slow timers in the background.
+      let received = 0;
+      chunker = new Chunker(Math.round((MODEL_RATE * chunkMs) / 1000), (c) => {
+        if (active !== me) return;
+        adapter.feed(c);
+        received += c.length;
+        if (line.passed(received / MODEL_RATE)) finished();
+      });
       active = me;
       adapter.onResult = (ev) => {
         if (active !== me) return;
-        transcript.apply(ev);
-        const heard = tokenize(transcript.text);
-        onHeard(transcript.text);
-        const r = findCue(heard, cueTokens, { mode: 'fuzzy', threshold }); // exact matches score 1
-        if (r.matched) end({ cue, heard: transcript.text, score: r.score });
+        const done = line.hear(ev);
+        onHeard(line.text);
+        if (done) finished();
       };
     })();
 

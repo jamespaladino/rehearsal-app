@@ -6,6 +6,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { parseWav } from '../js/audio.js';
+import { lineWords } from '../js/cue.js';
+import { lineGrammar, withoutUnknown } from '../js/engines/vosk.js';
 
 const require = createRequire(import.meta.url);
 const HERE = import.meta.dirname, CACHE = path.join(HERE, '.cache'), MODELS = path.join(HERE, '../models');
@@ -17,9 +19,8 @@ export function unpackVosk() {
   if (!fs.existsSync(path.join(CACHE, pins.vosk.model.name))) execFileSync('tar', ['xzf', path.join(MODELS, pins.vosk.model.archive), '-C', CACHE]);
 }
 
-const spoken = (text) => text.toLowerCase().replace(/’/g, "'").replace(/[^a-z' ]/g, ' ').split(/\s+/).filter(Boolean);
-// What to tell Vosk about a line: the whole line, each word, and "something else".
-export const grammarFor = (text) => JSON.stringify([...new Set([spoken(text).join(' '), ...spoken(text)]), '[unk]']);
+let vocabulary = null;
+export const knows = (word) => (vocabulary ||= new Set(fs.readFileSync(path.join(MODELS, pins.vosk.model.words), 'utf8').split('\n'))).has(word);
 
 function vosk() {
   // The vosk package's own binding doesn't build on current Node, so call its library directly.
@@ -34,13 +35,12 @@ function vosk() {
   const partial = lib.func('const char *vosk_recognizer_partial_result(void *)');
   const free = lib.func('void vosk_recognizer_free(void *)');
   const model = lib.func('void *vosk_model_new(const char *)')(path.join(CACHE, pins.vosk.model.name));
-  const clean = (text) => text.replaceAll('[unk]', '').replace(/\s+/g, ' ').trim();
   return (text, boost, emit) => {
-    const rec = boost ? createWithGrammar(model, RATE, grammarFor(text)) : create(model, RATE);
+    const rec = boost ? createWithGrammar(model, RATE, lineGrammar(lineWords(text, knows).filter(Boolean))) : create(model, RATE);
     return {
       feed(x) {
-        if (accept(rec, x.map((v) => v * 32767), x.length)) emit('final', clean(JSON.parse(result(rec)).text));
-        else emit('partial', clean(JSON.parse(partial(rec)).partial));
+        if (accept(rec, x.map((v) => v * 32767), x.length)) emit('final', withoutUnknown(JSON.parse(result(rec)).text));
+        else emit('partial', withoutUnknown(JSON.parse(partial(rec)).partial));
       },
       done: () => free(rec),
     };

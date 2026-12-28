@@ -5,7 +5,10 @@
 //   info                            static facts: runtime/model names, versions, licences
 //   async load(onProgress)          download + initialise. onProgress({stage, fraction, downloading?}).
 //                                   Resolves to LoadStats { loadMs, modelBytes, runtimeBytes }.
-//   async reset()                   start a fresh utterance stream
+//   async reset(words)              start a fresh utterance stream. words: the words of the line
+//                                   about to be spoken, or null to listen for anything
+//   takesLine                       true if reset() uses those words
+//   knows(word)                     whether the engine has the word in its vocabulary
 //   feed(samples)                   push 16 kHz mono Float32 [-1, 1]; must not block
 //   async flush()                   finish input; resolves after any final result is emitted
 //   onResult = (ev) => {}           ev = { type: 'partial' | 'final', text, at }
@@ -20,6 +23,8 @@ export class Adapter {
     this.onResult = () => {};
     this.loaded = false;
     this.loadStats = null;
+    this.takesLine = false;
+    this.knows = () => true;
   }
   emit(type, text) {
     this.onResult({ type, text, at: performance.now() });

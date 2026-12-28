@@ -17,7 +17,9 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
+import struct
 import sys
 import tarfile
 import urllib.request
@@ -160,6 +162,40 @@ def deterministic_targz(zip_path):
     return out.getvalue()
 
 
+def vocabulary(archive):
+    """The words the Vosk model knows, one per line. They're only stored inside its graph/Gr.fst,
+    as an OpenFst symbol table: name, next key, count, then (text, 64-bit key) for each word."""
+    with tarfile.open(archive, "r:gz") as tar:
+        data = next(tar.extractfile(m).read() for m in tar if m.name.endswith("graph/Gr.fst"))
+    pos = data.index(struct.pack("<i", 2125658996)) + 4
+
+    def text():
+        nonlocal pos
+        size = struct.unpack_from("<i", data, pos)[0]
+        pos += 4 + size
+        return data[pos - size:pos].decode()
+
+    text()
+    count = struct.unpack_from("<qq", data, pos)[1]
+    pos += 16
+    words = []
+    for _ in range(count):
+        words.append(text())
+        pos += 8
+    return "\n".join(sorted(w for w in words if re.search("[a-z]", w) and w[0] not in "<#")).encode()
+
+
+def setup_vosk_words(md, archive, verify_only):
+    dest = os.path.join(MODELS, md["words"])
+    if installed_ok(dest, md["wordsSha256"]):
+        print(f"  ok       {os.path.relpath(dest, LAB)}")
+    elif verify_only:
+        return False
+    else:
+        write_verified(dest, vocabulary(archive), md["wordsSha256"])
+    return True
+
+
 def setup_vosk(pins, verify_only):
     rt = pins["runtime"]
     print("vosk-browser", rt["version"])
@@ -180,7 +216,7 @@ def setup_vosk(pins, verify_only):
     expected = md.get("archiveSha256")
     if os.path.exists(dest) and (expected is None or sha256_file(dest) == expected):
         print(f"  ok       {os.path.relpath(dest, LAB)}")
-        return True
+        return setup_vosk_words(md, dest, verify_only)
     if verify_only:
         return False
     zip_path = fetch(md["zip"]["url"], md["zip"]["sha256"])
@@ -191,7 +227,7 @@ def setup_vosk(pins, verify_only):
     with open(dest, "wb") as f:
         f.write(data)
     print(f"  ok       {os.path.relpath(dest, LAB)} (repacked from verified zip, sha256 {sha256_bytes(data)[:12]}…)")
-    return True
+    return setup_vosk_words(md, dest, verify_only)
 
 
 def setup_samples(pins, verify_only):

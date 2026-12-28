@@ -16,7 +16,7 @@ const VOICE = {
   url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-libritts_r-medium.tar.bz2',
   sha256: '10dc268f3e371696d721486123e2705a9fc1faa113491979fde4d88dba1f1b1c',
 };
-export const LINES = JSON.parse(fs.readFileSync(path.join(HERE, 'lines.json'))).lines;
+const { lines: LINES, names: NAMES } = JSON.parse(fs.readFileSync(path.join(HERE, 'lines.json')));
 
 const db = (x) => 10 ** (x / 20);
 const rms = (x) => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
@@ -115,12 +115,13 @@ export async function buildCorpus(voices) {
 
   fs.mkdirSync(dir, { recursive: true });
   const clips = [];
-  for (const [i, text] of LINES.entries()) {
+  for (const [i, text] of [...LINES, ...NAMES].entries()) {
+    const named = i >= LINES.length; // ends in a name the engines don't know
     const sid = (i * 37 + voices) % 904, words = text.split(' ');
     const spoken = { 1: speak(text, sid, 1), 1.35: speak(text, sid, 1.35) };
     // The actor dries before the end of the line.
     const dried = speak(words.slice(0, Math.max(2, Math.round(words.length * 0.6))).join(' '), sid, 1);
-    const takes = [
+    const takes = named ? SAFETY.map((c) => [c, 'name', spoken[1]]) : [
       ...CONDITION_NAMES.map((c) => [c, 'line', spoken[CONDITIONS[c].speed ?? 1]]),
       ...SAFETY.map((c) => [c, 'dried', dried]),
     ];

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fork } from 'node:child_process';
 import { buildCorpus } from './corpus.mjs';
 import { modelsInstalled, unpackVosk } from './recognise.mjs';
-import { header, reportEngine, reportPause } from './score.mjs';
+import { header, reportEngine, reportPause, STRATEGIES } from './score.mjs';
 
 if (!modelsInstalled()) {
   console.error('Run python3 speech-lab/setup.py first: it installs the speech models.');
@@ -28,6 +28,6 @@ const recognise = (engine, boost) => Promise.all(Array.from({ length: WORKERS },
 
 header();
 reportPause(clips);
-reportEngine('Sherpa today', await recognise('sherpa', false));
-reportEngine('Vosk today', await recognise('vosk', false));
-reportEngine('Vosk told the line', await recognise('vosk', true));
+reportEngine('Sherpa', await recognise('sherpa', false), STRATEGIES.anything);
+reportEngine('Vosk, listening for anything', await recognise('vosk', false), STRATEGIES.anything);
+reportEngine('Vosk told the line', await recognise('vosk', true), STRATEGIES.told);

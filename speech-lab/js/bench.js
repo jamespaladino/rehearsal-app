@@ -11,13 +11,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 // Chunk i covers audio [i*chunk, (i+1)*chunk). It is delivered when that audio would have
 // finished arriving from a live microphone, at t0 + (i+1)*chunk, so event time on the wall
 // clock equals position on the audio timeline.
-export async function replay(adapter, samples, { chunkMs = 100, trailingSilenceMs = 1500, onTick, signal } = {}) {
+export async function replay(adapter, samples, { chunkMs = 100, trailingSilenceMs = 1500, words = null, onTick, signal } = {}) {
   const chunk = Math.round((MODEL_RATE * chunkMs) / 1000);
   const padded = new Float32Array(samples.length + Math.round((MODEL_RATE * trailingSilenceMs) / 1000));
   padded.set(samples);
   const duration = padded.length / MODEL_RATE;
 
-  await adapter.reset();
+  await adapter.reset(words); // words: the line to tell the engine, if any
   const events = [];
   let t0 = 0;
   adapter.onResult = (ev) => events.push({ type: ev.type, text: ev.text, t: (ev.at - t0) / 1000 });

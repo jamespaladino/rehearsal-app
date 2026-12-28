@@ -12,6 +12,10 @@ function loadScript(src) {
   });
 }
 
+// What Vosk should listen for: the whole line, each of its words, or something else ([unk]).
+export const lineGrammar = (words) => JSON.stringify([...new Set([words.join(' '), ...words]), '[unk]']);
+export const withoutUnknown = (text) => (text || '').replaceAll('[unk]', ' ').replace(/\s+/g, ' ').trim();
+
 export class VoskAdapter extends Adapter {
   constructor(pins) {
     super();
@@ -26,6 +30,8 @@ export class VoskAdapter extends Adapter {
     };
     this.scriptUrl = new URL(`../../vendor/${p.runtime.dir}/vosk.js`, import.meta.url).href;
     this.modelUrl = new URL(`../../models/${p.model.archive}`, import.meta.url).href;
+    this.wordsUrl = new URL(`../../models/${p.model.words}`, import.meta.url).href;
+    this.takesLine = true;
     this.recognizer = null;
     this.lastPartial = '';
     this.flushWaiter = null;
@@ -52,7 +58,7 @@ export class VoskAdapter extends Adapter {
     }
 
     onProgress({ stage: 'Unpacking model and initialising (Vosk worker)', fraction: null });
-    this.model = await window.Vosk.createModel(this.modelUrl, -1);
+    [this.model] = await Promise.all([window.Vosk.createModel(this.modelUrl, -1), this.loadWords()]);
     this.loaded = true;
     this.loadStats = {
       loadMs: performance.now() - t0,
@@ -62,13 +68,26 @@ export class VoskAdapter extends Adapter {
     return this.loadStats;
   }
 
-  async reset() {
+  // The model's vocabulary, so words Vosk can't hear are left out of the cue. Without the file
+  // (an install from before it existed) every word counts as known.
+  async loadWords() {
+    try {
+      const res = await fetch(this.wordsUrl);
+      if (!res.ok) throw new Error(`${res.status} ${this.wordsUrl}`);
+      const words = new Set((await res.text()).split('\n'));
+      this.knows = (word) => words.has(word);
+    } catch (e) {
+      console.warn('[vosk] No word list, so invented names may be missed. Run setup.py again.', e);
+    }
+  }
+
+  async reset(words = null) {
     if (this.recognizer) this.recognizer.remove();
-    const rec = new this.model.KaldiRecognizer(16000);
+    const rec = words ? new this.model.KaldiRecognizer(16000, lineGrammar(words)) : new this.model.KaldiRecognizer(16000);
     rec.setWords(true);
     rec.on('partialresult', (m) => {
       if (rec !== this.recognizer) return;
-      const text = (m.result.partial || '').trim();
+      const text = withoutUnknown(m.result.partial);
       if (text === this.lastPartial) return;
       this.lastPartial = text;
       this.emit('partial', text);
@@ -76,7 +95,7 @@ export class VoskAdapter extends Adapter {
     rec.on('result', (m) => {
       if (rec !== this.recognizer) return;
       this.lastPartial = '';
-      this.emit('final', (m.result.text || '').trim());
+      this.emit('final', withoutUnknown(m.result.text));
       if (this.flushWaiter) this.flushWaiter.bump();
     });
     rec.on('error', (m) => console.error('[vosk]', m.error));
