@@ -411,8 +411,16 @@
   margin: 0 auto;
 }
 
-/* ---- Mobile sidebar (shadcn: under 768px it opens over the page) -------- */
+/* ---- Mobile: main menu along the bottom, script list over the page ------- */
 
+.mobile-nav,
+.scripts-title,
+#backToScripts,
+.settings-tests {
+  display: none;
+}
+
+/* Behind the teleprompter's scene sidebar on phones. */
 .sidebar-backdrop {
   position: fixed;
   inset: 0;
@@ -436,12 +444,104 @@
     overscroll-behavior: none;
   }
 
+  .app-shell {
+    --mobile-nav-height: calc(56px + env(safe-area-inset-bottom));
+  }
+
+  .app-shell:has(> .mobile-nav.hidden) {
+    --mobile-nav-height: 0px;
+  }
+
+  .mobile-nav {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 48;
+    display: flex;
+    box-sizing: border-box;
+    height: var(--mobile-nav-height);
+    margin: 0;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border-top: 1px solid var(--border);
+    background: var(--page-bg);
+  }
+
+  .mobile-nav-item {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--muted-foreground);
+    font: inherit;
+    font-size: 11px;
+    line-height: 14px;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-nav-item .lucide {
+    width: 20px;
+    height: 20px;
+  }
+
+  .mobile-nav-item[aria-current],
+  .mobile-nav-item:active {
+    color: var(--foreground);
+  }
+
+  .mobile-nav-item[aria-current] {
+    font-weight: 600;
+  }
+
+  .mobile-nav-item:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -4px;
+    border-radius: var(--radius-lg);
+  }
+
+  #backToScripts {
+    display: inline-flex;
+  }
+
+  .scripts-title {
+    display: block;
+    margin: 0;
+    color: var(--foreground);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 32px;
+  }
+
+  /* On the Scripts page these are in the bottom menu. */
+  #openSidebar,
+  .sidebar-brand,
+  .sidebar-buttons,
+  .sidebar-pages {
+    display: none;
+  }
+
+  .settings-tests {
+    display: flex;
+  }
+
+  .empty-library {
+    min-height: calc(100% - var(--header-height));
+  }
+
   .app-main {
     position: fixed;
     top: var(--app-viewport-top, 0px);
     right: 0;
     left: 0;
-    height: var(--app-viewport-height, 100dvh);
+    height: calc(var(--app-viewport-height, 100dvh) - var(--mobile-nav-height));
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -452,7 +552,7 @@
     display: flex;
     flex-direction: column;
     top: 0;
-    height: var(--app-viewport-bottom, 100dvh);
+    height: calc(var(--app-viewport-bottom, 100dvh) - var(--mobile-nav-height));
     overflow: hidden;
     padding-bottom: 0;
   }
@@ -465,7 +565,7 @@
   /* Tests: the embedded Audio and Import pages fill the visible area under the tabs. */
   .tests-view iframe {
     min-height: 0;
-    height: calc(var(--app-viewport-height, 100dvh) - var(--header-height) - var(--tests-tab-height));
+    height: calc(var(--app-viewport-height, 100dvh) - var(--mobile-nav-height) - var(--header-height) - var(--tests-tab-height));
   }
 
   #editor {
@@ -486,14 +586,12 @@
 
   .sidebar {
     position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
+    inset: 0 0 var(--mobile-nav-height);
     z-index: 50;
     display: none;
-    width: min(18rem, 85vw);
-    height: 100dvh;
-    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 10%), 0 4px 6px -4px rgb(0 0 0 / 10%);
+    width: auto;
+    height: calc(100dvh - var(--mobile-nav-height));
+    border-right: 0;
   }
 
   .app-shell.sidebar-mobile-open .sidebar {

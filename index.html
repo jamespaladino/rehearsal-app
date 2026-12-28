@@ -77,6 +77,8 @@
     <aside id="sidebar" class="sidebar">
       <div class="sidebar-top">
         <strong class="sidebar-brand" role="img" aria-label="Wildline"><span class="brand-mark"></span></strong>
+        <!-- Phones: the sidebar is the Scripts page, with its own title. -->
+        <h1 class="scripts-title">Scripts</h1>
         <div class="sidebar-buttons">
           <button id="toggleScriptSearch" class="btn btn-ghost btn-icon-lg" type="button" aria-label="Search scripts" aria-haspopup="dialog" aria-expanded="false" aria-controls="scriptSearchDialog" data-tooltip="Search"><i data-lucide="search"></i></button>
           <button id="collapseSidebar" class="btn btn-ghost btn-icon-lg" type="button" aria-label="Close sidebar" data-tooltip="Close sidebar"><i data-lucide="panel-left"></i></button>
@@ -102,11 +104,10 @@
       </nav>
     </aside>
 
-    <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
-
     <div class="app-main">
       <header class="app-header">
         <button id="openSidebar" class="btn btn-ghost btn-icon-lg hidden" type="button" aria-label="Open sidebar" data-tooltip="Open sidebar"><i data-lucide="panel-left"></i></button>
+        <button id="backToScripts" class="btn btn-ghost btn-icon-lg hidden" type="button" aria-label="Back to scripts" data-tooltip="Back to scripts"><i data-lucide="chevron-left"></i></button>
 
         <div class="header-title-group">
           <span id="topViewTitle" class="header-view-title truncate hidden">Tests</span>
@@ -138,7 +139,7 @@
             <button id="undoScript" class="btn btn-ghost btn-icon-lg" type="button" aria-label="Undo" data-tooltip="Undo" disabled><i data-lucide="undo-2"></i></button>
             <button id="redoScript" class="btn btn-ghost btn-icon-lg" type="button" aria-label="Redo" data-tooltip="Redo" disabled><i data-lucide="redo-2"></i></button>
           </div>
-          <button id="playButton" class="btn btn-default btn-lg hidden" type="button" aria-label="Start" data-tooltip="Start"><i data-lucide="play" data-icon="inline-start"></i>Start</button>
+          <button id="playButton" class="btn btn-default btn-lg hidden" type="button" aria-label="Start" data-tooltip="Start"><i data-lucide="play" data-icon="inline-start"></i><span class="play-button-label">Start</span></button>
         </div>
       </header>
 
@@ -284,6 +285,15 @@
             </div>
           </div>
         </section>
+        <!-- Phones only: on wider screens Tests is in the sidebar. -->
+        <div class="card settings-tests">
+          <div class="card-content settings-rows">
+            <div class="settings-row">
+              <span class="settings-row-label">Tests</span>
+              <button id="settingsOpenTests" class="btn btn-outline btn-lg" type="button" aria-label="Open tests">Open</button>
+            </div>
+          </div>
+        </div>
       </section>
 
       <main id="emptyLibrary" class="empty-library hidden">
@@ -325,10 +335,23 @@
         <button id="mobileBeatDuration" class="btn btn-ghost btn-icon-lg hidden" type="button" aria-label="Beat duration" aria-haspopup="true" aria-expanded="false"><i data-lucide="timer"></i></button>
       </div>
     </div>
+
+    <!-- Main menu on phones, in place of the sidebar's buttons. Scripts opens the sidebar as a page. -->
+    <nav id="mobileNav" class="mobile-nav" aria-label="Main">
+      <button id="navScripts" class="mobile-nav-item" type="button" aria-expanded="false" aria-controls="sidebar"><i data-lucide="scroll-text"></i>Scripts</button>
+      <button id="navAdd" class="mobile-nav-item" type="button" aria-haspopup="dialog" aria-controls="addDrawer" aria-expanded="false"><i data-lucide="plus"></i>Add</button>
+      <button id="navSearch" class="mobile-nav-item" type="button" aria-haspopup="dialog"><i data-lucide="search"></i>Search</button>
+      <button id="navSettings" class="mobile-nav-item" type="button"><i data-lucide="settings"></i>Settings</button>
+    </nav>
   </div>
 
+  <!-- Phones: opened by Add in the bottom menu. -->
+  <dialog id="addDrawer" class="drawer" aria-label="Add script" tabindex="-1" autofocus>
+    <button id="addNewScript" type="button" class="dropdown-menu-item"><i data-lucide="pen-line"></i>New script</button>
+    <button id="addImport" type="button" class="dropdown-menu-item"><i data-lucide="arrow-down-to-line"></i>Import</button>
+  </dialog>
+
   <dialog id="blockDrawer" class="drawer block-drawer" aria-labelledby="blockDrawerTitle">
-    <div class="drawer-handle" aria-hidden="true"></div>
     <h2 id="blockDrawerTitle" class="drawer-title" tabindex="-1" autofocus></h2>
     <div id="blockDrawerOptions"></div>
   </dialog>
