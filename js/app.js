@@ -748,7 +748,7 @@ function scriptRow(s,reorderable=false){
   open.setAttribute('aria-label','Open '+name);
   if(script?.id===s.id){open.toggleAttribute('data-active',!mobileQuery.matches);open.setAttribute('aria-current','true')}
   open.append(el('span',s.title||'Untitled'));
-  open.onclick=()=>{closeMenu();closeMobileSidebar();openScript(s)};
+  open.onclick=()=>{closeMenu();openScript(s)};
   if(reorderable)item.dataset.pinnedScriptId=s.id;
   // Phones: just the title. Pin, Rename and Delete are in the open script's menu.
   if(mobileQuery.matches){item.append(open);return item}
@@ -867,9 +867,9 @@ function highlightSearchText(block,query){
   return searchHighlights[0].querySelector('mark');
 }
 async function openSearchMatch(s,blockIndex,query){
-  searchDialog.close();closeMobileSidebar();
   await openScript(s);
   if(script?.id!==s.id||blockIndex===undefined)return;
+  if(scriptView()!=='normal')setScriptView('normal'); // the match may be hidden in the other views
   const block=$('turns').children[blockIndex];
   if(!block)return;
   block.tabIndex=-1;
@@ -1028,7 +1028,7 @@ $('titleDropdown').onsubmit=async e=>{
 };
 document.addEventListener('click',e=>{if(!e.target.closest('#titleDropdownWrap'))closeTitleDropdown()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeTitleDropdown()});
-$('topScriptMenuToggle').onclick=e=>{e.stopPropagation();const menu=$('topScriptMenu');const opening=menu.classList.contains('hidden');if(opening&&script)$('topPin').replaceChildren(icon(isPinned(script)?'pin-off':'pin'),document.createTextNode(isPinned(script)?'Unpin':'Pin'));menu.classList.toggle('hidden',!opening);$('topScriptMenuToggle').setAttribute('aria-expanded',String(opening))};
+$('topScriptMenuToggle').onclick=e=>{e.stopPropagation();const menu=$('topScriptMenu');const opening=menu.classList.contains('hidden');if(opening&&script)$('topPin').replaceChildren(icon(isPinned(script)?'pin-off':'pin'),document.createTextNode(isPinned(script)?'Unpin':'Pin'));if(opening&&script)drawScriptViewOptions();menu.classList.toggle('hidden',!opening);$('topScriptMenuToggle').setAttribute('aria-expanded',String(opening))};
 $('topScriptActions').onclick=e=>e.stopPropagation();
 document.addEventListener('click',e=>{if(!e.target.closest('#topScriptActions'))$('topScriptMenu').classList.add('hidden')});
 $('topPin').onclick=()=>{if(script){$('topScriptMenu').classList.add('hidden');togglePin(script.id)}};
@@ -1067,10 +1067,15 @@ async function loadRecordingsIntoMemory(s){
     }catch(e){console.error('Could not load a recording',e)}
   }));
 }
+// On phones the script list or search stays up until the new script is drawn, so the previous
+// script never shows in between. If something else is opened meanwhile, that wins.
+let openRequest=null;
 async function openScript(s){
+  const request=openRequest={};
   if(script?.id===s.id){s=script;await flushSave()}
   else{
     await finishScript();
+    if(request!==openRequest)return;
     // A sidebar row can still be visible while its draft is being discarded.
     if(s.newDraft){
       s=(await getAll()).find(saved=>saved.id===s.id);
@@ -1079,7 +1084,8 @@ async function openScript(s){
     stop();releaseMicrophone();
   }
   await loadRecordingsIntoMemory(s);
-  showScript(s);await library();
+  if(request!==openRequest)return;
+  showScript(s);closeMobileSidebar();searchDialog.close();await library();
 }
 function showScript(s){
   showView(null);$('playButton').classList.remove('hidden');
@@ -1095,6 +1101,7 @@ const PAGES={
 };
 let currentPage=null;
 function showView(name){
+  openRequest=null;
   finishReorder();
   currentPage=name;
   $('emptyLibrary').classList.add('hidden');
@@ -1202,13 +1209,14 @@ $('cancelImport').onclick=closeImportPane;
 async function finishImport(s){
   if(importBusy)return;
   importBusy=true;
+  let saved=false;
   try{
     s.lastUsed=Date.now();
-    await put(s);
-    importBusy=false;closeImportPane();
+    await put(s);saved=true;
     await openScript(s);
   }catch(err){alert('Could not import: '+err.message)}
-  finally{importBusy=false}
+  // The pane covers the previous script until the new one is drawn. If saving failed it stays, to try again.
+  finally{importBusy=false;if(saved)closeImportPane()}
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!modalAction&&!$('importPane').classList.contains('hidden')){e.preventDefault();closeImportPane()}});
 // Tapping into a highlighted block settles it: it's been looked at. So does choosing its type.
@@ -1809,6 +1817,87 @@ function preserveTypedPunctuation(event,previous){
     field.setRangeText(literal,end-1,end,'end');
   }
 }
+// ---- Script views: ways to read the open script, chosen in its menu ------------------------
+// Remembered per script on this device. Normal is the editor (#turns); the others are read-only
+// text in #scriptView, so the shortened lines can never be saved over the real ones.
+const SCRIPT_VIEWS=[
+  {value:'normal',label:'Normal',icon:'scroll-text'},
+  {value:'monologue',label:'Monologue',icon:'user-round'},
+  {value:'first-letter',label:'First letter',icon:'text-initial'},
+];
+const scriptViewKey=()=>'rehearsal-script-view-'+script.id;
+function scriptView(){const v=pref(scriptViewKey(),'normal');return SCRIPT_VIEWS.some(o=>o.value===v)?v:'normal'}
+function drawScriptViewOptions(){
+  const current=scriptView();
+  $('topScriptViews').replaceChildren(...SCRIPT_VIEWS.map(o=>dropdownRadioItem({label:o.label,icon:o.icon,checked:o.value===current,onSelect:()=>{
+    $('topScriptMenu').classList.add('hidden');
+    $('topScriptMenuToggle').setAttribute('aria-expanded','false');$('topScriptMenuToggle').focus({preventScroll:true});
+    if(o.value!==current)setScriptView(o.value);
+  }})));
+}
+// The elements showing each block in the current view, as [element, block index].
+function viewBlocks(){
+  return scriptView()==='normal'?[...$('turns').children].map((x,i)=>[x,i]):
+    [...$('scriptView').querySelectorAll('[data-index]')].map(x=>[x,Number(x.dataset.index)]);
+}
+// Switching keeps your place: the block at the top of the screen stays there, or the next one shown.
+function setScriptView(value){
+  const scroller=scriptScroller(),top=document.querySelector('.app-header').getBoundingClientRect().bottom;
+  const anchor=scroller.scrollTop>0&&viewBlocks().find(([x])=>x.getBoundingClientRect().bottom>top);
+  const offset=anchor&&anchor[0].getBoundingClientRect().top;
+  setPref(scriptViewKey(),value);render();
+  if(!anchor)return;
+  const blocks=viewBlocks(),next=blocks.find(([,i])=>i>=anchor[1])||blocks.at(-1);
+  if(next)scroller.scrollBy({top:next[0].getBoundingClientRect().top-offset,behavior:'instant'});
+}
+// "I don't know, Sam." becomes "I d k, S." Punctuation and (directions) stay as written.
+function firstLetters(text){
+  return text.replace(/\([^)]*\)|([\p{L}\p{N}])(?:[\p{L}\p{M}\p{N}]|['’](?=\p{L})|[.,:](?=\p{N}))*/gu,(all,first)=>first||all);
+}
+// Your lines run together, one paragraph per scene. cut: the reader speaks before this line.
+function monologueScenes(turns){
+  const scenes=[];let lines=[],cut=false;
+  turns.forEach((t,index)=>{
+    const text=(t.text||'').replace(/\s+/g,' ').trim();
+    if(t.who==='heading'){lines=[];cut=false}
+    else if(t.who==='them'&&text)cut=true;
+    else if(t.who==='me'&&text){
+      if(!lines.length)scenes.push(lines);
+      lines.push({index,text,cut:cut&&lines.length>0});cut=false;
+    }
+  });
+  return scenes;
+}
+function renderScriptView(){
+  const view=scriptView(),root=$('scriptView');
+  root.classList.toggle('hidden',view==='normal');root.replaceChildren();
+  if(view==='normal')return;
+  const block=(...parts)=>{
+    const div=el('div');div.className='turn';
+    for(const [className,text] of parts){const part=el('div',text);part.className=className;div.append(part)}
+    root.append(div);return div;
+  };
+  if(view==='first-letter'){
+    script.turns.forEach((t,index)=>{
+      const text=t.text||'';
+      const div=isLine(t)?block(['character',(t.who==='me'?script.meCharacter:t.character||'')+cueSuffix(t)],['dialogue',t.who==='me'?firstLetters(text):text]):
+        t.who==='beat'?block(['beat-text','Beat.']):
+        block(['block-text'+(t.who==='heading'?' scene-heading':''),text]);
+      div.dataset.index=index;
+    });
+    return;
+  }
+  const scenes=monologueScenes(script.turns);
+  if(!scenes.length){block(['block-text muted',`${script.meCharacter} has no lines yet. Add some in Normal view.`]);return}
+  for(const lines of scenes){
+    const text=block(['block-text','']).firstChild;
+    lines.forEach((line,k)=>{
+      // The no-break space keeps a "/" from starting a row.
+      if(k)text.append(line.cut?'\u00a0/ ':' ');
+      const span=el('span',line.text);span.dataset.index=line.index;text.append(span);
+    });
+  }
+}
 function render(){
   normalizeCharacters();
   clearSearchHighlight();
@@ -1820,6 +1909,9 @@ function render(){
   const focusedKind=focused&&['.character','.dialogue','.block-text','.beat-text'].find(selector=>focused.matches(selector));
   const scroller=scriptScroller(),savedScroll=scroller.scrollTop;
   hideTip();closeBlockMenu();root.replaceChildren();
+  // Shown before the blocks are added, because fields can only be sized while visible.
+  root.classList.toggle('hidden',scriptView()!=='normal');
+  renderScriptView();
   script.turns.forEach((t,i)=>{
     const div=el('div');div.className='turn'+(t.who==='beat'?' beat':'')+(t.check?' needs-check':'');div.dataset.who=t.who;
     const tools=el('div');tools.className='margin-tools';
