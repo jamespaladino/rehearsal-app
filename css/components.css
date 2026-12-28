@@ -91,6 +91,8 @@
   z-index: 60;
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
   overflow: hidden;
   background: var(--page-bg);
   color: var(--foreground);
