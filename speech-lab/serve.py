@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local development server for Rehearsal and the Speech Recognition Lab.
+"""Local development server for Rehearsal.
 
 Serves the repository root (not just speech-lab/) with caching disabled, so the
 browser always loads the current HTML, CSS and JavaScript. Python's plain

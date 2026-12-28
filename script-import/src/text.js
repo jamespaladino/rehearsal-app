@@ -61,11 +61,6 @@ export function isTransitionText(text) {
   return /TO:$/.test(t) || /^FADE IN:?$/.test(t) || /^(?:FADE OUT|FADE TO BLACK|CUT TO BLACK)\.?$/.test(t) || (TRANSITION_WORDS.test(t) && /[:.]$/.test(t));
 }
 
-/** "(beat)", "( Beat )", "(a beat)", "(long beat)" are beats. */
-export function isBeat(text) {
-  return /^\(\s*(?:a\s+|long\s+|short\s+|another\s+)?beat\s*\)$/i.test(text.trim());
-}
-
 export function isMore(text) {
   return /^\(\s*MORE\s*\)$/i.test(text.trim());
 }

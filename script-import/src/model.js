@@ -26,7 +26,6 @@
 //     sceneNumber?: string,     // scene heading: number found in the margins
 //     revised?: true,           // a revision asterisk was next to it
 //     x?: number,               // PDF: left edge in inches, for debugging
-//     edited?: true,            // type set or confirmed by hand (see edit.js)
 //   }
 // }
 
@@ -47,7 +46,6 @@ export const FLAGS = {
   unusual_indent: 'Text at an indent that matches no block type in this document.',
   misread: 'Read from a scan, with a word the reader was unsure of.',
   similar_name: 'Used once, and nearly the same as a bigger part: probably a typo for it.',
-  edited: 'Type set or confirmed by hand.',
 };
 
 // Flags that always mean "a person should look at this", whatever the confidence.
@@ -80,9 +78,9 @@ const round = (n) => Math.round(Math.max(0, Math.min(1, n)) * 100) / 100;
 export function finalize({ source, title = null, blocks, warnings = [], pages }) {
   let speaker = null;
   let speakerExt = [];
-  // A character with no dialogue or parenthetical right after it (any format), unless confirmed by hand.
+  // A character with no dialogue or parenthetical right after it (any format).
   blocks.forEach((b, i) => {
-    if (b.type !== 'character' || b.meta.edited) return;
+    if (b.type !== 'character') return;
     const next = blocks[i + 1];
     if (!next || (next.type !== 'dialogue' && next.type !== 'parenthetical')) addFlag(b, 'no_dialogue');
   });
@@ -128,7 +126,7 @@ function flagSimilarNames(blocks) {
     if (c.speeches > 1 || !c.name.includes(' ')) continue;
     if (!list.some((o) => o !== c && o.speeches >= 3 && words(o.name) === words(c.name))) continue;
     const b = blocks.find((x) => x.type === 'character' && x.text === c.name);
-    if (!b.meta.edited) addFlag(b, 'similar_name');
+    addFlag(b, 'similar_name');
   }
 }
 

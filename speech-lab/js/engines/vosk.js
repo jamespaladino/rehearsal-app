@@ -1,4 +1,4 @@
-import { Adapter, sizeOf } from './adapter.js';
+import { Adapter } from './adapter.js';
 
 // vosk-browser ships a UMD bundle (window.Vosk) with its WASM and Web Worker inlined.
 function loadScript(src) {
@@ -22,12 +22,6 @@ export class VoskAdapter extends Adapter {
     this.id = 'vosk';
     this.label = 'Vosk';
     const p = pins.vosk;
-    this.info = {
-      runtime: `vosk-browser ${p.runtime.version}`,
-      runtimeLicense: p.runtime.license,
-      model: p.model.name,
-      modelLicense: p.model.license,
-    };
     this.scriptUrl = new URL(`../../vendor/${p.runtime.dir}/vosk.js`, import.meta.url).href;
     this.modelUrl = new URL(`../../models/${p.model.archive}`, import.meta.url).href;
     this.wordsUrl = new URL(`../../models/${p.model.words}`, import.meta.url).href;
@@ -38,8 +32,7 @@ export class VoskAdapter extends Adapter {
   }
 
   async load(onProgress = () => {}) {
-    if (this.loaded) return this.loadStats;
-    const t0 = performance.now();
+    if (this.loaded) return;
     onProgress({ stage: 'Loading vosk-browser runtime', fraction: null });
     await loadScript(this.scriptUrl);
 
@@ -60,12 +53,6 @@ export class VoskAdapter extends Adapter {
     onProgress({ stage: 'Unpacking model and initialising (Vosk worker)', fraction: null });
     [this.model] = await Promise.all([window.Vosk.createModel(this.modelUrl, -1), this.loadWords()]);
     this.loaded = true;
-    this.loadStats = {
-      loadMs: performance.now() - t0,
-      modelBytes: loaded,
-      runtimeBytes: await sizeOf([this.scriptUrl]),
-    };
-    return this.loadStats;
   }
 
   // The model's vocabulary, so words Vosk can't hear are left out of the cue. Without the file
@@ -128,12 +115,5 @@ export class VoskAdapter extends Adapter {
       };
       this.recognizer.retrieveFinalResult();
     });
-  }
-
-  dispose() {
-    if (this.model) this.model.terminate();
-    this.model = null;
-    this.recognizer = null;
-    this.loaded = false;
   }
 }

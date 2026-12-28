@@ -129,7 +129,9 @@
   --input-surface: color-mix(in oklch, var(--input) 30%, transparent);
 }
 
-@media (max-width: 767px) {
+/* Phones, upright or sideways: narrow, or a short touch screen. The same query is in the other
+   stylesheets and js/app.js (mobileQuery). */
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   :root {
     --main-gutter: 14px;
   }

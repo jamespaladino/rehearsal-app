@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Checks the fast results against the engine the app really runs: vosk-browser in Chromium, in
-// real time, through the lab's own adapter and replay code. Heavy muffling only; about 3 minutes.
+// real time, through the app's own adapter, fed by replay.mjs. Heavy muffling only; about 3 minutes.
 //
 //   node browser.mjs        needs Playwright (npm install -g playwright)
 import fs from 'node:fs';
@@ -27,13 +27,13 @@ try {
     const page = await (await browser.newContext()).newPage();
     await page.goto(`http://localhost:${PORT}/speech-lab/pins.json`);
     await page.evaluate(async () => {
-      const [{ VoskAdapter }, bench, audio, { LineListener }] = await Promise.all(['engines/vosk', 'bench', 'audio', 'cue'].map((m) => import(`/speech-lab/js/${m}.js`)));
+      const [{ VoskAdapter }, { replay }, audio, { LineListener }] = await Promise.all(['js/engines/vosk.js', 'muffled-bench/replay.mjs', 'js/audio.js', 'js/cue.js'].map((m) => import(`/speech-lab/${m}`)));
       const adapter = new VoskAdapter(await (await fetch('/speech-lab/pins.json')).json());
       await adapter.load();
       window.run = async (wav, text) => {
         const words = text && new LineListener(text, { engine: adapter }).words;
         const bytes = Uint8Array.from(atob(wav), (c) => c.charCodeAt(0));
-        return (await bench.replay(adapter, audio.parseWav(bytes.buffer).samples, { trailingSilenceMs: 0, words })).events;
+        return replay(adapter, audio.parseWav(bytes.buffer).samples, words);
       };
     });
     for (let job; (job = jobs.shift());) {

@@ -128,94 +128,6 @@
   line-height: 32px;
 }
 
-/* Tests tabs and embedded test panels. */
-.tests-view {
-  --tests-tab-height: 40px;
-  margin: 0 calc(var(--main-gutter) * -1) -50px;
-}
-
-.tests-tabs {
-  position: sticky;
-  top: var(--header-height);
-  z-index: 10;
-  display: flex;
-  align-items: stretch;
-  gap: 16px;
-  box-sizing: border-box;
-  height: var(--tests-tab-height);
-  padding: 0 var(--main-gutter);
-  border-bottom: 1px solid var(--border);
-  background: var(--page-bg);
-}
-
-.tests-tab {
-  padding: 0 4px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--muted-foreground);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.tests-tab:hover,
-.tests-tab[aria-selected="true"] {
-  color: var(--foreground);
-}
-
-.tests-tab[aria-selected="true"] {
-  border-bottom-color: currentColor;
-}
-
-.tests-tab:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: -2px;
-}
-
-.tests-needs-server {
-  max-width: 560px;
-  margin: 40px auto;
-  padding: 0 var(--main-gutter);
-}
-
-.tests-needs-server h2 {
-  font-size: 18px;
-  font-weight: 500;
-}
-
-.tests-view iframe {
-  display: block;
-  width: 100%;
-  min-height: calc(100vh - var(--header-height) - var(--tests-tab-height));
-  min-height: calc(100dvh - var(--header-height) - var(--tests-tab-height));
-  border: 0;
-  background: var(--page-bg);
-}
-
-/* Same width and padding as the embedded Audio (.lab-main) and Import (.import-main) pages. */
-.tests-panel {
-  box-sizing: border-box;
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 20px var(--main-gutter) 48px;
-}
-
-.storage-diagnostics .row {
-  flex-wrap: wrap;
-}
-
-.storage-diagnostics audio {
-  max-width: 100%;
-}
-
-.storage-probe-report {
-  margin: 12px 0 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 13px;
-}
-
 /* Settings view: a column of sections, each a heading and description above a card. */
 .settings-view {
   display: grid;
@@ -417,9 +329,7 @@
 /* ---- Mobile: main menu along the bottom, script list over the page ------- */
 
 .mobile-nav,
-.scripts-title,
-#backToScripts,
-.settings-tests {
+#backToScripts {
   display: none;
 }
 
@@ -437,7 +347,7 @@
   }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   /* The main area scrolls inside the viewport. iOS can still pan the visual viewport
      to reveal a focused field when the keyboard opens. */
   html,
@@ -514,25 +424,35 @@
     display: inline-flex;
   }
 
-  .scripts-title {
-    display: block;
-    margin: 0;
-    color: var(--foreground);
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 32px;
-  }
-
   /* On the Scripts page these are in the bottom menu. */
   #openSidebar,
-  .sidebar-brand,
   .sidebar-buttons,
   .sidebar-pages {
     display: none;
   }
 
-  .settings-tests {
-    display: flex;
+  /* The first heading's text sits as far below the header as a script's first line does. */
+  .sidebar-top {
+    margin-bottom: 0;
+  }
+
+  .sidebar-library {
+    margin: 0;
+    padding: 22px 0 20px;
+  }
+
+  /* The script list: taller rows that stay plain when tapped or open. */
+  .sidebar-library .sidebar-menu-button {
+    height: 40px;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .sidebar-library .sidebar-menu-button:active {
+    background: transparent;
+  }
+
+  .sidebar-library .sidebar-group-label {
+    margin: 0;
   }
 
   .empty-library {
@@ -542,8 +462,9 @@
   .app-main {
     position: fixed;
     top: var(--app-viewport-top, 0px);
-    right: 0;
-    left: 0;
+    /* Sideways, keep clear of the notch. */
+    right: env(safe-area-inset-right);
+    left: env(safe-area-inset-left);
     /* Ends exactly where the menu starts. While the keyboard is open, js/app.js sets a height instead. */
     bottom: var(--mobile-nav-height);
     height: var(--app-viewport-height, auto);
@@ -567,12 +488,6 @@
     flex-shrink: 0;
   }
 
-  /* Tests: the embedded Audio and Import pages fill the visible area under the tabs. */
-  .tests-view iframe {
-    min-height: 0;
-    height: calc(var(--app-viewport-height, 100dvh) - var(--mobile-nav-height) - var(--header-height) - var(--tests-tab-height));
-  }
-
   #editor {
     position: relative;
     flex: 1;
@@ -591,7 +506,7 @@
 
   .sidebar {
     position: fixed;
-    inset: 0 0 var(--mobile-nav-height);
+    inset: 0 env(safe-area-inset-right) var(--mobile-nav-height) env(safe-area-inset-left);
     z-index: 50;
     display: none;
     align-self: stretch;
@@ -616,10 +531,6 @@
 @media (max-width: 700px) {
   .app-main {
     padding-bottom: 30px;
-  }
-
-  .tests-view {
-    margin-bottom: -30px;
   }
 }
 

@@ -1,4 +1,4 @@
-# Deploys the app to GitHub Pages with the Speech Lab's runtimes and models included,
+# Deploys the app to GitHub Pages with the speech runtimes and models included,
 # once the tests pass. If one fails, the published site stays as it was.
 # Those files are git-ignored (about 100 MB), so this downloads them with speech-lab/setup.py,
 # which checks every file against the SHA-256 in speech-lab/pins.json, then publishes the site.
@@ -42,7 +42,7 @@ jobs:
           key: speech-lab-downloads-${{ hashFiles('speech-lab/pins.json') }}
 
       - name: Download and verify speech runtimes and models
-        run: python3 speech-lab/setup.py --no-samples
+        run: python3 speech-lab/setup.py
 
       - name: Assemble site
         run: |
